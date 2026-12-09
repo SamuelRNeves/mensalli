@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: mensalli-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/mensalli}
+    username: ${DATABASE_USER:mensalli}
+    password: ${DATABASE_PASSWORD:mensalli}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none # o schema é gerenciado pelo Flyway
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+mensalli:
+  # Chave HMAC para assinar os JWT (mínimo 32 caracteres). Troque em produção!
+  jwt-secret: ${MENSALLI_JWT_SECRET:dev-secret-troque-isto-em-producao-0123456789}
+  jwt-expiration-hours: ${MENSALLI_JWT_EXPIRATION_HOURS:12}
+  # Chave AES-256 em Base64 (32 bytes) usada para criptografar as chaves de API do Asaas.
+  # Gere com: openssl rand -base64 32
+  crypto-key: ${MENSALLI_CRYPTO_KEY:ZGV2LWtleS10cm9xdWUtZW0tcHJvZHVjYW8tMzJieXQ=}
+  # URL pública da API, usada para montar a URL de webhook exibida ao cliente
+  public-url: ${MENSALLI_PUBLIC_URL:http://localhost:8080}
+  cors-origins: ${MENSALLI_CORS_ORIGINS:http://localhost:5173}
+  billing:
+    # Quantos dias antes do vencimento a cobrança do mês é gerada
+    dias-antecedencia: ${MENSALLI_DIAS_ANTECEDENCIA:7}
+    cron: ${MENSALLI_BILLING_CRON:0 0 6 * * *}
+    zone: America/Sao_Paulo
+  asaas:
+    sandbox-url: https://api-sandbox.asaas.com/v3
+    production-url: https://api.asaas.com/v3

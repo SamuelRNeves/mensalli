@@ -1,0 +1,19 @@
+# Java / Maven
+backend/target/
+*.class
+
+# Node
+node_modules/
+frontend/dist/
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# Ambiente
+.env
+.env.local
+*.local
+
+.DS_Store

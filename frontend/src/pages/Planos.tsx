@@ -1,0 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { Erro, Modal, PageHeader, Vazio } from '../components/ui'
+import { api } from '../lib/api'
+import { brl, periodicidade } from '../lib/format'
+import type { Plano } from '../types'
+
+type Form = { nome: string; valor: string; periodicidadeMeses: number; ativo: boolean }
+const VAZIO: Form = { nome: '', valor: '', periodicidadeMeses: 1, ativo: true }
+
+export function Planos() {
+  const qc = useQueryClient()
+  const planos = useQuery({ queryKey: ['planos'], queryFn: () => api<Plano[]>('/planos') })
+  const [editando, setEditando] = useState<Plano | 'novo' | null>(null)
+  const [form, setForm] = useState<Form>(VAZIO)
+
+  const salvar = useMutation({
+    mutationFn: () => {
+      const body = { ...form, valor: Number(form.valor.replace(',', '.')) }
+      return editando && editando !== 'novo'
+        ? api<Plano>(`/planos/${editando.id}`, { method: 'PUT', body })
+        : api<Plano>('/planos', { method: 'POST', body })
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['planos'] })
+      setEditando(null)
+    },
+  })
+
+  function abrir(p: Plano | 'novo') {
+    salvar.reset()
+    setEditando(p)
+    setForm(
+      p === 'novo'
+        ? VAZIO
+        : { nome: p.nome, valor: String(p.valor).replace('.', ','), periodicidadeMeses: p.periodicidadeMeses, ativo: p.ativo },
+    )
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    salvar.mutate()
+  }
+
+  return (
+    <>
+      <PageHeader
+        titulo="Planos"
+        subtitulo="O que você cobra dos seus alunos"
+        acoes={
+          <button className="btn btn-primary" onClick={() => abrir('novo')}>
+            + Novo plano
+          </button>
+        }
+      />
+      <Erro erro={planos.error} />
+
+      {planos.data?.length === 0 ? (
+        <section className="card">
+          <Vazio>Crie seu primeiro plano, por exemplo “Mensal 3x por semana — R$ 150,00”.</Vazio>
+        </section>
+      ) : (
+        <section className="planos-grid">
+          {planos.data?.map((p) => (
+            <article key={p.id} className={`plano-card ${p.ativo ? '' : 'inativo'}`}>
+              <span className="muted small">{periodicidade(p.periodicidadeMeses)}</span>
+              <h3>{p.nome}</h3>
+              <strong className="plano-valor">{brl(p.valor)}</strong>
+              {!p.ativo && <span className="muted small">Desativado</span>}
+              <button className="btn btn-sm" onClick={() => abrir(p)}>
+                Editar
+              </button>
+            </article>
+          ))}
+        </section>
+      )}
+
+      <Modal titulo={editando === 'novo' ? 'Novo plano' : 'Editar plano'} aberto={editando !== null} onFechar={() => setEditando(null)}>
+        <form className="form" onSubmit={submit}>
+          <label>
+            Nome
+            <input required value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+          </label>
+          <div className="row">
+            <label>
+              Valor (R$)
+              <input
+                required
+                inputMode="decimal"
+                placeholder="150,00"
+                value={form.valor}
+                onChange={(e) => setForm({ ...form, valor: e.target.value })}
+              />
+            </label>
+            <label>
+              Cobrança
+              <select
+                value={form.periodicidadeMeses}
+                onChange={(e) => setForm({ ...form, periodicidadeMeses: Number(e.target.value) })}
+              >
+                {[1, 3, 6, 12].map((m) => (
+                  <option key={m} value={m}>
+                    {periodicidade(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {editando !== 'novo' && (
+            <label className="check">
+              <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} />
+              Plano ativo (disponível para novas assinaturas)
+            </label>
+          )}
+          <Erro erro={salvar.error} />
+          <button className="btn btn-primary" disabled={salvar.isPending}>
+            Salvar
+          </button>
+        </form>
+      </Modal>
+    </>
+  )
+}

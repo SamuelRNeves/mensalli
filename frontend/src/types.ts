@@ -1,0 +1,96 @@
+export type FormaPagamento = 'INDEFINIDA' | 'PIX' | 'BOLETO'
+export type StatusCobranca = 'PENDENTE' | 'PAGA' | 'VENCIDA' | 'CANCELADA' | 'ESTORNADA'
+export type AsaasAmbiente = 'SANDBOX' | 'PRODUCAO'
+
+export interface Usuario {
+  id: string
+  nome: string
+  email: string
+  tenantId: string
+  nomeNegocio: string
+}
+
+export interface TokenResponse {
+  token: string
+  usuario: Usuario
+}
+
+export interface Plano {
+  id: string
+  nome: string
+  valor: number
+  periodicidadeMeses: number
+  ativo: boolean
+}
+
+export interface Aluno {
+  id: string
+  nome: string
+  cpf: string | null
+  email: string | null
+  telefone: string | null
+  ativo: boolean
+  assinatura: { id: string; plano: string; valor: number; diaVencimento: number } | null
+}
+
+export interface Assinatura {
+  id: string
+  alunoId: string
+  aluno: string
+  planoId: string
+  plano: string
+  valor: number
+  periodicidadeMeses: number
+  diaVencimento: number
+  formaPagamento: FormaPagamento
+  status: 'ATIVA' | 'CANCELADA'
+  inicio: string
+}
+
+export interface Cobranca {
+  id: string
+  alunoId: string
+  aluno: string
+  telefone: string | null
+  valor: number
+  vencimento: string
+  competencia: string
+  status: StatusCobranca
+  formaPagamento: FormaPagamento
+  linkPagamento: string | null
+  pagoEm: string | null
+  pagamentoManual: boolean
+  erroIntegracao: string | null
+}
+
+export interface Inadimplente {
+  alunoId: string
+  nome: string
+  telefone: string | null
+  cobrancas: number
+  total: number
+  vencimentoMaisAntigo: string
+}
+
+export interface Dashboard {
+  competencia: string
+  recebidoNoMes: number
+  aReceberNoMes: number
+  totalVencido: number
+  alunosAtivos: number
+  inadimplentes: Inadimplente[]
+}
+
+export interface Configuracao {
+  nomeNegocio: string
+  asaasConfigurado: boolean
+  asaasAmbiente: AsaasAmbiente
+  webhookUrl: string
+  webhookToken: string
+}
+
+export interface ResultadoGeracao {
+  geradas: number
+  enviadasAsaas: number
+  vencidasMarcadas: number
+}
