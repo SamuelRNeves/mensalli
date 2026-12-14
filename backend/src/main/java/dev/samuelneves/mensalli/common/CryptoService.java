@@ -1,6 +1,7 @@
 package dev.samuelneves.mensalli.common;
 
 import dev.samuelneves.mensalli.config.MensalliProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Cipher;
@@ -27,6 +28,7 @@ public class CryptoService {
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();
 
+    @Autowired // há dois construtores; este é o que o Spring deve usar
     public CryptoService(MensalliProperties props) {
         this(props.cryptoKey());
     }
