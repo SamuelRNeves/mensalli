@@ -48,7 +48,7 @@ flowchart LR
 
 ## Como rodar
 
-**Pré-requisitos:** Java 21, Maven, Node 20+ e Docker.
+**Pré-requisitos:** Java 21, Node 20+ e Docker. Não precisa instalar o Maven: o projeto usa o Maven Wrapper (`mvnw`).
 
 ```bash
 # 1. Banco + API
@@ -56,7 +56,8 @@ docker compose up -d --build
 
 # ou só o banco, rodando a API pela IDE / Maven:
 docker compose up -d db
-cd backend && mvn spring-boot:run
+cd backend
+./mvnw spring-boot:run      # Windows: .\mvnw.cmd spring-boot:run
 
 # 2. Frontend
 cd frontend
@@ -109,7 +110,8 @@ Crie uma conta na tela inicial, cadastre um plano, um aluno e assine o plano. Se
 ## Testes
 
 ```bash
-cd backend && mvn test
+cd backend
+./mvnw test                 # Windows: .\mvnw.cmd test
 ```
 
 ## Roadmap
