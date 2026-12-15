@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Erro, PageHeader } from '../components/ui'
+import { Cabecalho, Erro } from '../components/ui'
 import { api } from '../lib/api'
 import type { AsaasAmbiente, Configuracao } from '../types'
 
@@ -11,7 +11,7 @@ function Copiavel({ valor }: { valor: string }) {
       <code>{valor}</code>
       <button
         type="button"
-        className="btn btn-sm"
+        className="btn btn-sec btn-p"
         onClick={() => {
           navigator.clipboard?.writeText(valor).then(() => {
             setCopiado(true)
@@ -55,19 +55,19 @@ export function Configuracoes() {
 
   return (
     <>
-      <PageHeader titulo="Configurações" subtitulo={c?.nomeNegocio} />
+      <Cabecalho titulo="Configurações" descricao={c?.nomeNegocio} />
       <Erro erro={config.error} />
 
-      <section className="card">
-        <header className="card-header">
+      <section className="painel painel-form">
+        <header className="painel-topo">
           <h2>Integração com o Asaas</h2>
           {c && (
-            <span className={`badge ${c.asaasConfigurado ? 'badge-paga' : 'badge-pendente'}`}>
-              {c.asaasConfigurado ? `Conectado · ${c.asaasAmbiente === 'PRODUCAO' ? 'Produção' : 'Sandbox'}` : 'Não conectado'}
+            <span className={`status ${c.asaasConfigurado ? 'status-paga' : 'status-pendente'}`}>
+              {c.asaasConfigurado ? `Conectado ao ${c.asaasAmbiente === 'PRODUCAO' ? 'ambiente de produção' : 'sandbox'}` : 'Não conectado'}
             </span>
           )}
         </header>
-        <p className="muted">
+        <p className="suave">
           O dinheiro cai direto na <strong>sua</strong> conta Asaas — o Mensalli nunca toca nele. A chave de API fica
           guardada criptografada.
         </p>
@@ -75,7 +75,7 @@ export function Configuracoes() {
         <form className="form" onSubmit={submit}>
           <div className="row">
             <label>
-              Chave de API {c?.asaasConfigurado && <span className="muted">(cole uma nova para trocar)</span>}
+              Chave de API {c?.asaasConfigurado && <span className="suave">(cole uma nova para trocar)</span>}
               <input
                 type="password"
                 required
@@ -95,13 +95,13 @@ export function Configuracoes() {
           </div>
           <Erro erro={salvarAsaas.error ?? removerAsaas.error} />
           <div className="form-actions">
-            <button className="btn btn-primary" disabled={salvarAsaas.isPending}>
+            <button className="btn btn-pri" disabled={salvarAsaas.isPending}>
               {salvarAsaas.isPending ? 'Validando…' : 'Validar e salvar'}
             </button>
             {c?.asaasConfigurado && (
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-discreto"
                 onClick={() => window.confirm('Desconectar o Asaas? As cobranças voltam ao modo manual.') && removerAsaas.mutate()}
               >
                 Desconectar
@@ -112,15 +112,15 @@ export function Configuracoes() {
       </section>
 
       {c && (
-        <section className="card">
-          <h2>Webhook (baixa automática)</h2>
-          <p className="muted">
+        <section className="painel painel-form">
+          <header className="painel-topo"><h2>Baixa automática de pagamentos</h2></header>
+          <p className="suave">
             No painel do Asaas, vá em <em>Integrações → Webhooks</em>, crie um webhook de <strong>cobranças</strong> com a
             URL e o token abaixo. É assim que o Mensalli fica sabendo, na hora, que um aluno pagou.
           </p>
-          <label className="label-static">URL</label>
+          <label className="rotulo-fixo">URL do webhook</label>
           <Copiavel valor={c.webhookUrl} />
-          <label className="label-static">Token de autenticação</label>
+          <label className="rotulo-fixo">Token de autenticação</label>
           <Copiavel valor={c.webhookToken} />
         </section>
       )}

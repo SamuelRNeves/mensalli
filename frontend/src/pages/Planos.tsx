@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
-import { Erro, Modal, PageHeader, Vazio } from '../components/ui'
+import { Cabecalho, Erro, Modal, Vazio } from '../components/ui'
 import { api } from '../lib/api'
 import { brl, periodicidade } from '../lib/format'
 import type { Plano } from '../types'
@@ -44,36 +44,54 @@ export function Planos() {
 
   return (
     <>
-      <PageHeader
+      <Cabecalho
         titulo="Planos"
-        subtitulo="O que você cobra dos seus alunos"
+        descricao="Valores e frequência de cobrança oferecidos aos alunos"
         acoes={
-          <button className="btn btn-primary" onClick={() => abrir('novo')}>
-            + Novo plano
+          <button className="btn btn-pri" onClick={() => abrir('novo')}>
+            Criar plano
           </button>
         }
       />
       <Erro erro={planos.error} />
 
-      {planos.data?.length === 0 ? (
-        <section className="card">
-          <Vazio>Crie seu primeiro plano, por exemplo “Mensal 3x por semana — R$ 150,00”.</Vazio>
-        </section>
-      ) : (
-        <section className="planos-grid">
-          {planos.data?.map((p) => (
-            <article key={p.id} className={`plano-card ${p.ativo ? '' : 'inativo'}`}>
-              <span className="muted small">{periodicidade(p.periodicidadeMeses)}</span>
-              <h3>{p.nome}</h3>
-              <strong className="plano-valor">{brl(p.valor)}</strong>
-              {!p.ativo && <span className="muted small">Desativado</span>}
-              <button className="btn btn-sm" onClick={() => abrir(p)}>
-                Editar
-              </button>
-            </article>
-          ))}
-        </section>
-      )}
+      <section className="painel painel-tabela">
+        {planos.data?.length === 0 ? (
+          <Vazio titulo="Nenhum plano criado">
+            Crie o que você cobra dos alunos, por exemplo “Musculação 3x por semana”, R$ 150,00 por mês.
+          </Vazio>
+        ) : (
+          <table className="tabela">
+            <thead>
+              <tr>
+                <th>Plano</th>
+                <th>Cobrança</th>
+                <th className="num">Valor</th>
+                <th className="col-acoes">
+                  <span className="sr-only">Ações</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {planos.data?.map((p) => (
+                <tr key={p.id} className={p.ativo ? '' : 'inativo'}>
+                  <td>
+                    {p.nome}
+                    {!p.ativo && <span className="etiqueta">Desativado</span>}
+                  </td>
+                  <td>{periodicidade(p.periodicidadeMeses)}</td>
+                  <td className="num forte">{brl(p.valor)}</td>
+                  <td className="col-acoes">
+                    <button className="acao" onClick={() => abrir(p)}>
+                      Editar
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
       <Modal titulo={editando === 'novo' ? 'Novo plano' : 'Editar plano'} aberto={editando !== null} onFechar={() => setEditando(null)}>
         <form className="form" onSubmit={submit}>
@@ -109,12 +127,12 @@ export function Planos() {
           {editando !== 'novo' && (
             <label className="check">
               <input type="checkbox" checked={form.ativo} onChange={(e) => setForm({ ...form, ativo: e.target.checked })} />
-              Plano ativo (disponível para novas assinaturas)
+              Disponível para novos alunos
             </label>
           )}
           <Erro erro={salvar.error} />
-          <button className="btn btn-primary" disabled={salvar.isPending}>
-            Salvar
+          <button className="btn btn-pri" disabled={salvar.isPending}>
+            Salvar plano
           </button>
         </form>
       </Modal>

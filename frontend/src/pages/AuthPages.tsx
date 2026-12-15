@@ -1,25 +1,45 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { Erro } from '../components/ui'
+import { Erro, Logo } from '../components/ui'
+
+const EXEMPLO = [
+  { nome: 'Carla Mendes', detalhe: 'Pix recebido', valor: 'R$ 150,00', classe: 'ex-pago' },
+  { nome: 'João Pedro Lima', detalhe: 'Boleto recebido', valor: 'R$ 180,00', classe: 'ex-pago' },
+  { nome: 'Rafael Souza', detalhe: 'Venceu há 3 dias', valor: 'R$ 150,00', classe: 'ex-atraso' },
+  { nome: 'Mariana Costa', detalhe: 'Vence amanhã', valor: 'R$ 220,00', classe: 'ex-aberto' },
+]
 
 function AuthShell({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <div className="auth">
-      <section className="auth-pitch">
-        <div className="brand">
-          <span className="brand-mark">M</span>
-          <span className="brand-name">Mensalli</span>
+    <div className="acesso">
+      <section className="acesso-marca">
+        <Logo claro />
+        <div className="acesso-texto">
+          <h1>As mensalidades dos seus alunos, organizadas como um extrato.</h1>
+          <p>
+            O Mensalli gera a cobrança de cada mês, envia Pix e boleto pelo Asaas e marca como paga sozinho. Você só olha
+            quem ainda falta pagar.
+          </p>
         </div>
-        <h1>Mensalidade em dia, sem correr atrás de aluno.</h1>
-        <p>
-          Cobranças por Pix e boleto geradas todo mês, baixa automática quando o pagamento cai e, no painel, quem está em
-          dia e quem está devendo.
-        </p>
+        <div className="acesso-exemplo" aria-hidden="true">
+          <p className="acesso-exemplo-titulo">Hoje</p>
+          {EXEMPLO.map((e) => (
+            <div key={e.nome} className={`acesso-linha ${e.classe}`}>
+              <span>
+                <strong>{e.nome}</strong>
+                <small>{e.detalhe}</small>
+              </span>
+              <span className="acesso-valor">{e.valor}</span>
+            </div>
+          ))}
+        </div>
       </section>
-      <section className="auth-form">
-        <h2>{titulo}</h2>
-        {children}
+      <section className="acesso-form">
+        <div className="acesso-form-inner">
+          <h2>{titulo}</h2>
+          {children}
+        </div>
       </section>
     </div>
   )
@@ -65,11 +85,11 @@ export function Login() {
           />
         </label>
         <Erro erro={erro} />
-        <button className="btn btn-primary" disabled={enviando}>
+        <button className="btn btn-pri btn-largo" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Entrar'}
         </button>
-        <p className="muted center">
-          Ainda não tem conta? <Link to="/criar-conta">Criar conta grátis</Link>
+        <p className="acesso-alt">
+          Ainda não tem conta? <Link to="/criar-conta">Criar conta</Link>
         </p>
       </form>
     </AuthShell>
@@ -115,7 +135,7 @@ export function Registrar() {
           <input type="email" required autoComplete="email" value={dados.email} onChange={set('email')} />
         </label>
         <label>
-          Senha <span className="muted">(mínimo 8 caracteres)</span>
+          Senha <span className="suave">(mínimo 8 caracteres)</span>
           <input
             type="password"
             required
@@ -126,10 +146,10 @@ export function Registrar() {
           />
         </label>
         <Erro erro={erro} />
-        <button className="btn btn-primary" disabled={enviando}>
+        <button className="btn btn-pri btn-largo" disabled={enviando}>
           {enviando ? 'Criando…' : 'Criar conta'}
         </button>
-        <p className="muted center">
+        <p className="acesso-alt">
           Já tem conta? <Link to="/entrar">Entrar</Link>
         </p>
       </form>

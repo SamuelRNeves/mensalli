@@ -1,18 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { Erro, PageHeader, StatusBadge, Vazio } from '../components/ui'
+import { Cabecalho, Erro, Status, Vazio } from '../components/ui'
 import { api } from '../lib/api'
-import { brl, competencia, data, linkWhatsApp } from '../lib/format'
+import { brl, competencia, dataExtrato, linkWhatsApp } from '../lib/format'
 import type { Cobranca, ResultadoGeracao, StatusCobranca } from '../types'
 
 const FILTROS: { valor: '' | StatusCobranca; rotulo: string }[] = [
   { valor: '', rotulo: 'Todas' },
-  { valor: 'PENDENTE', rotulo: 'Pendentes' },
-  { valor: 'VENCIDA', rotulo: 'Vencidas' },
+  { valor: 'PENDENTE', rotulo: 'A vencer' },
+  { valor: 'VENCIDA', rotulo: 'Em atraso' },
   { valor: 'PAGA', rotulo: 'Pagas' },
   { valor: 'CANCELADA', rotulo: 'Canceladas' },
 ]
+
+type Acao = 'pagar-manual' | 'cancelar' | 'sincronizar'
 
 export function Cobrancas() {
   const { usuario } = useAuth()
@@ -31,8 +34,7 @@ export function Cobrancas() {
   }
 
   const acao = useMutation({
-    mutationFn: ({ id, tipo }: { id: string; tipo: 'pagar-manual' | 'cancelar' | 'sincronizar' }) =>
-      api<Cobranca>(`/cobrancas/${id}/${tipo}`, { method: 'POST' }),
+    mutationFn: ({ id, tipo }: { id: string; tipo: Acao }) => api<Cobranca>(`/cobrancas/${id}/${tipo}`, { method: 'POST' }),
     onSuccess: invalidar,
   })
 
@@ -41,126 +43,139 @@ export function Cobrancas() {
     onSuccess: invalidar,
   })
 
+  // Agrupa por data de vencimento, como num extrato bancário
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, Cobranca[]>()
+    for (const c of lista.data ?? []) {
+      const g = mapa.get(c.vencimento) ?? []
+      g.push(c)
+      mapa.set(c.vencimento, g)
+    }
+    return [...mapa.entries()].sort(([a], [b]) => b.localeCompare(a))
+  }, [lista.data])
+
+  const total = (lista.data ?? []).reduce((s, c) => s + Number(c.valor), 0)
+
   function confirmar(c: Cobranca, tipo: 'pagar-manual' | 'cancelar') {
     const msg =
       tipo === 'pagar-manual'
-        ? `Dar baixa manual na cobrança de ${c.aluno} (${brl(c.valor)})? Use quando o aluno pagou por fora.`
-        : `Cancelar a cobrança de ${c.aluno} (${brl(c.valor)})?`
+        ? `Registrar o pagamento de ${c.aluno} (${brl(c.valor)}) feito fora do Asaas, como dinheiro ou Pix direto?`
+        : `Cancelar a cobrança de ${c.aluno} (${brl(c.valor)})? Se houver fatura no Asaas, ela também será cancelada.`
     if (window.confirm(msg)) acao.mutate({ id: c.id, tipo })
   }
 
   return (
     <>
-      <PageHeader
+      <Cabecalho
         titulo="Cobranças"
-        subtitulo="Do mês passado ao próximo mês"
+        descricao="Vencimentos do mês passado até o fim do próximo mês"
         acoes={
-          <button className="btn" onClick={() => gerar.mutate()} disabled={gerar.isPending}>
+          <button className="btn btn-sec" onClick={() => gerar.mutate()} disabled={gerar.isPending}>
             {gerar.isPending ? 'Gerando…' : 'Gerar cobranças agora'}
           </button>
         }
       />
 
       {gerar.data && (
-        <p className="alert alert-ok">
-          {gerar.data.geradas} cobrança(s) gerada(s), {gerar.data.enviadasAsaas} enviada(s) ao Asaas,{' '}
-          {gerar.data.vencidasMarcadas} marcada(s) como vencida(s).
+        <p className="aviso aviso-ok" role="status">
+          {gerar.data.geradas === 0
+            ? 'Nenhuma cobrança nova para gerar. Tudo em dia.'
+            : `${gerar.data.geradas} cobrança(s) gerada(s), ${gerar.data.enviadasAsaas} enviada(s) ao Asaas.`}
         </p>
       )}
       <Erro erro={lista.error ?? acao.error ?? gerar.error} />
 
-      <div className="tabs">
+      <div className="filtros" role="tablist" aria-label="Filtrar por situação">
         {FILTROS.map((f) => (
           <button
             key={f.valor}
-            className={status === f.valor ? 'tab active' : 'tab'}
+            role="tab"
+            aria-selected={status === f.valor}
+            className={status === f.valor ? 'filtro ativo' : 'filtro'}
             onClick={() => setParams(f.valor ? { status: f.valor } : {})}
           >
             {f.rotulo}
           </button>
         ))}
+        {lista.data && lista.data.length > 0 && (
+          <span className="filtros-total">
+            {lista.data.length} {lista.data.length === 1 ? 'cobrança' : 'cobranças'}, total de {brl(total)}
+          </span>
+        )}
       </div>
 
-      <section className="card">
+      <section className="extrato">
         {lista.data?.length === 0 ? (
-          <Vazio>
-            Nenhuma cobrança aqui. As cobranças são criadas automaticamente alguns dias antes do vencimento de cada
-            assinatura.
+          <Vazio titulo="Nenhuma cobrança neste filtro">
+            As cobranças são criadas sozinhas alguns dias antes de cada vencimento. Para começar, vincule um aluno a um
+            plano.
           </Vazio>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Aluno</th>
-                <th>Referência</th>
-                <th>Vencimento</th>
-                <th className="num">Valor</th>
-                <th>Status</th>
-                <th className="acoes">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lista.data?.map((c) => {
-                const aberta = c.status === 'PENDENTE' || c.status === 'VENCIDA'
-                const wa = aberta
-                  ? linkWhatsApp({
-                      telefone: c.telefone,
-                      aluno: c.aluno,
-                      valor: c.valor,
-                      vencimento: c.vencimento,
-                      link: c.linkPagamento,
-                      negocio: usuario?.nomeNegocio ?? '',
-                    })
-                  : null
-                return (
-                  <tr key={c.id}>
-                    <td>
-                      {c.aluno}
-                      {c.erroIntegracao && (
-                        <span className="erro-integracao" title={c.erroIntegracao}>
-                          ⚠ sem link: {c.erroIntegracao}
+          grupos.map(([dia, itens]) => (
+            <div key={dia} className="extrato-grupo">
+              <h3 className="extrato-data">{dataExtrato(dia)}</h3>
+              <ul>
+                {itens.map((c) => {
+                  const aberta = c.status === 'PENDENTE' || c.status === 'VENCIDA'
+                  const wa = aberta
+                    ? linkWhatsApp({
+                        telefone: c.telefone,
+                        aluno: c.aluno,
+                        valor: c.valor,
+                        vencimento: c.vencimento,
+                        link: c.linkPagamento,
+                        negocio: usuario?.nomeNegocio ?? '',
+                      })
+                    : null
+                  return (
+                    <li key={c.id} className={`extrato-linha ${aberta ? '' : 'fechada'}`}>
+                      <div className="extrato-info">
+                        <span className="extrato-nome">{c.aluno}</span>
+                        <span className="extrato-meta">
+                          Mensalidade de {competencia(c.competencia)}
+                          {c.pagamentoManual && ', baixa manual'}
                         </span>
-                      )}
-                    </td>
-                    <td>{competencia(c.competencia)}</td>
-                    <td>{data(c.vencimento)}</td>
-                    <td className="num strong">{brl(c.valor)}</td>
-                    <td>
-                      <StatusBadge status={c.status} />
-                      {c.pagamentoManual && <span className="muted small"> manual</span>}
-                    </td>
-                    <td className="acoes">
-                      {c.linkPagamento && (
-                        <a className="btn btn-sm" href={c.linkPagamento} target="_blank" rel="noreferrer">
-                          Fatura
-                        </a>
-                      )}
-                      {wa && (
-                        <a className="btn btn-sm btn-wa" href={wa} target="_blank" rel="noreferrer">
-                          WhatsApp
-                        </a>
-                      )}
-                      {aberta && c.erroIntegracao && (
-                        <button className="btn btn-sm" onClick={() => acao.mutate({ id: c.id, tipo: 'sincronizar' })}>
-                          Reenviar
-                        </button>
-                      )}
-                      {aberta && (
-                        <>
-                          <button className="btn btn-sm" onClick={() => confirmar(c, 'pagar-manual')}>
-                            Dar baixa
+                        {aberta && c.erroIntegracao && (
+                          <span className="extrato-alerta" title={c.erroIntegracao}>
+                            Sem link de pagamento: {c.erroIntegracao}
+                          </span>
+                        )}
+                      </div>
+                      <Status status={c.status} />
+                      <span className={`extrato-valor ${c.status === 'VENCIDA' ? 'valor-atraso' : ''}`}>{brl(c.valor)}</span>
+                      <div className="extrato-acoes">
+                        {wa && (
+                          <a className="acao" href={wa} target="_blank" rel="noreferrer">
+                            WhatsApp
+                          </a>
+                        )}
+                        {c.linkPagamento && (
+                          <a className="acao" href={c.linkPagamento} target="_blank" rel="noreferrer">
+                            Fatura
+                          </a>
+                        )}
+                        {aberta && c.erroIntegracao && (
+                          <button className="acao" onClick={() => acao.mutate({ id: c.id, tipo: 'sincronizar' })}>
+                            Tentar de novo
                           </button>
-                          <button className="btn btn-sm btn-ghost" onClick={() => confirmar(c, 'cancelar')}>
-                            Cancelar
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                        )}
+                        {aberta && (
+                          <>
+                            <button className="acao" onClick={() => confirmar(c, 'pagar-manual')}>
+                              Registrar pagamento
+                            </button>
+                            <button className="acao acao-discreta" onClick={() => confirmar(c, 'cancelar')}>
+                              Cancelar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))
         )}
       </section>
     </>

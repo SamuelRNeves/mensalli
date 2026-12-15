@@ -6,6 +6,7 @@ O Mensalli gera a mensalidade de cada aluno automaticamente, emite a cobrança p
 
 ![Visão geral](docs/dashboard.png)
 ![Cobranças](docs/cobrancas.png)
+![Acesso](docs/login.png)
 
 > Screenshots com dados fictícios.
 

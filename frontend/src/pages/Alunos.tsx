@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Erro, Modal, PageHeader, Vazio } from '../components/ui'
+import { Cabecalho, Erro, Modal, Vazio } from '../components/ui'
 import { api } from '../lib/api'
 import { brl, telefone } from '../lib/format'
 import type { Aluno, FormaPagamento, Plano } from '../types'
@@ -90,36 +90,37 @@ export function Alunos() {
 
   return (
     <>
-      <PageHeader
+      <Cabecalho
         titulo="Alunos"
-        subtitulo={alunos.data ? `${alunos.data.filter((a) => a.ativo).length} ativos` : undefined}
+        descricao={alunos.data ? `${alunos.data.filter((a) => a.ativo).length} alunos ativos` : undefined}
         acoes={
-          <button className="btn btn-primary" onClick={() => abrirForm('novo')}>
-            + Novo aluno
+          <button className="btn btn-pri" onClick={() => abrirForm('novo')}>
+            Cadastrar aluno
           </button>
         }
       />
       <Erro erro={alunos.error ?? acao.error} />
 
       <input
-        className="busca"
+        className="busca" type="search" aria-label="Buscar aluno"
         placeholder="Buscar por nome ou telefone…"
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
       />
 
-      <section className="card">
+      <section className="painel painel-tabela">
         {alunos.data?.length === 0 ? (
-          <Vazio>Cadastre seu primeiro aluno e vincule a um plano para começar a cobrar.</Vazio>
+          <Vazio titulo="Nenhum aluno cadastrado">Cadastre um aluno e vincule a um plano para começar a cobrar.</Vazio>
         ) : (
-          <table className="table">
+          <table className="tabela">
             <thead>
               <tr>
                 <th>Nome</th>
                 <th>Telefone</th>
                 <th>Plano</th>
-                <th>Vence dia</th>
-                <th className="acoes">Ações</th>
+                <th className="num">Mensalidade</th>
+                <th className="num">Vencimento</th>
+                <th className="col-acoes"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
@@ -127,38 +128,39 @@ export function Alunos() {
                 <tr key={a.id} className={a.ativo ? '' : 'inativo'}>
                   <td>
                     {a.nome}
-                    {!a.ativo && <span className="muted small"> (inativo)</span>}
+                    {!a.ativo && <span className="etiqueta">Inativo</span>}
                   </td>
                   <td>{telefone(a.telefone)}</td>
-                  <td>{a.assinatura ? `${a.assinatura.plano} · ${brl(a.assinatura.valor)}` : <span className="muted">—</span>}</td>
-                  <td>{a.assinatura?.diaVencimento ?? '—'}</td>
-                  <td className="acoes">
-                    <button className="btn btn-sm" onClick={() => abrirForm(a)}>
+                  <td>{a.assinatura ? a.assinatura.plano : <span className="suave">Sem plano</span>}</td>
+                  <td className="num">{a.assinatura ? brl(a.assinatura.valor) : ''}</td>
+                  <td className="num">{a.assinatura ? `Dia ${a.assinatura.diaVencimento}` : ''}</td>
+                  <td className="col-acoes">
+                    <button className="acao" onClick={() => abrirForm(a)}>
                       Editar
                     </button>
                     {a.ativo && !a.assinatura && (
-                      <button className="btn btn-sm btn-primary" onClick={() => abrirAssinatura(a)}>
-                        Assinar plano
+                      <button className="acao acao-forte" onClick={() => abrirAssinatura(a)}>
+                        Vincular plano
                       </button>
                     )}
                     {a.assinatura && (
                       <button
-                        className="btn btn-sm btn-ghost"
+                        className="acao acao-discreta"
                         onClick={() =>
-                          window.confirm(`Cancelar a assinatura de ${a.nome}? Novas cobranças deixam de ser geradas.`) &&
+                          window.confirm(`Encerrar o plano de ${a.nome}? Novas cobranças deixam de ser geradas; as já emitidas continuam valendo.`) &&
                           acao.mutate(`/assinaturas/${a.assinatura!.id}/cancelar`)
                         }
                       >
-                        Cancelar plano
+                        Encerrar plano
                       </button>
                     )}
                     {a.ativo && !a.assinatura && (
-                      <button className="btn btn-sm btn-ghost" onClick={() => acao.mutate(`/alunos/${a.id}/desativar`)}>
+                      <button className="acao acao-discreta" onClick={() => acao.mutate(`/alunos/${a.id}/desativar`)}>
                         Desativar
                       </button>
                     )}
                     {!a.ativo && (
-                      <button className="btn btn-sm" onClick={() => acao.mutate(`/alunos/${a.id}/reativar`)}>
+                      <button className="acao" onClick={() => acao.mutate(`/alunos/${a.id}/reativar`)}>
                         Reativar
                       </button>
                     )}
@@ -187,7 +189,7 @@ export function Alunos() {
               />
             </label>
             <label>
-              CPF <span className="muted">(exigido pelo Asaas)</span>
+              CPF <span className="suave">(exigido pelo Asaas)</span>
               <input inputMode="numeric" value={form.cpf} onChange={(e) => setForm({ ...form, cpf: e.target.value })} />
             </label>
           </div>
@@ -196,15 +198,15 @@ export function Alunos() {
             <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
           <Erro erro={salvar.error} />
-          <button className="btn btn-primary" disabled={salvar.isPending}>
-            Salvar
+          <button className="btn btn-pri" disabled={salvar.isPending}>
+            Salvar aluno
           </button>
         </form>
       </Modal>
 
-      <Modal titulo={`Assinar plano — ${assinando?.nome ?? ''}`} aberto={assinando !== null} onFechar={() => setAssinando(null)}>
+      <Modal titulo={`Vincular plano: ${assinando?.nome ?? ''}`} aberto={assinando !== null} onFechar={() => setAssinando(null)}>
         {planosAtivos.length === 0 ? (
-          <p className="muted">Crie um plano primeiro na tela Planos.</p>
+          <p className="suave">Crie um plano na tela Planos antes de vincular alunos.</p>
         ) : (
           <form className="form" onSubmit={submitAssinatura}>
             <label>
@@ -251,8 +253,8 @@ export function Alunos() {
               </select>
             </label>
             <Erro erro={assinar.error} />
-            <button className="btn btn-primary" disabled={assinar.isPending}>
-              Confirmar assinatura
+            <button className="btn btn-pri" disabled={assinar.isPending}>
+              Vincular ao plano
             </button>
           </form>
         )}
