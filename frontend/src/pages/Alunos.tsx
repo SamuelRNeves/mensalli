@@ -5,6 +5,23 @@ import { api } from '../lib/api'
 import { brl, telefone } from '../lib/format'
 import type { Aluno, FormaPagamento, Plano } from '../types'
 
+type Aba = 'todos' | 'emDia' | 'emAtraso' | 'semPlano' | 'inativos'
+
+const ABAS: { valor: Aba; rotulo: string }[] = [
+  { valor: 'todos', rotulo: 'Todos' },
+  { valor: 'emDia', rotulo: 'Em dia' },
+  { valor: 'emAtraso', rotulo: 'Em atraso' },
+  { valor: 'semPlano', rotulo: 'Sem plano' },
+  { valor: 'inativos', rotulo: 'Inativos' },
+]
+
+function situacao(a: Aluno): Exclude<Aba, 'todos'> {
+  if (!a.ativo) return 'inativos'
+  if (a.emAtraso) return 'emAtraso'
+  if (!a.assinatura) return 'semPlano'
+  return 'emDia'
+}
+
 type FormAluno = { nome: string; cpf: string; email: string; telefone: string }
 const VAZIO: FormAluno = { nome: '', cpf: '', email: '', telefone: '' }
 
@@ -19,6 +36,7 @@ export function Alunos() {
   const planos = useQuery({ queryKey: ['planos'], queryFn: () => api<Plano[]>('/planos') })
 
   const [busca, setBusca] = useState('')
+  const [aba, setAba] = useState<Aba>('todos')
   const [editando, setEditando] = useState<Aluno | 'novo' | null>(null)
   const [form, setForm] = useState<FormAluno>(VAZIO)
   const [assinando, setAssinando] = useState<Aluno | null>(null)
@@ -59,10 +77,21 @@ export function Alunos() {
     onSuccess: invalidar,
   })
 
+  const contagem = useMemo(() => {
+    const c: Record<Aba, number> = { todos: 0, emDia: 0, emAtraso: 0, semPlano: 0, inativos: 0 }
+    for (const a of alunos.data ?? []) {
+      c.todos++
+      c[situacao(a)]++
+    }
+    return c
+  }, [alunos.data])
+
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase()
-    return (alunos.data ?? []).filter((a) => !q || a.nome.toLowerCase().includes(q) || a.telefone?.includes(q))
-  }, [alunos.data, busca])
+    return (alunos.data ?? [])
+      .filter((a) => aba === 'todos' || situacao(a) === aba)
+      .filter((a) => !q || a.nome.toLowerCase().includes(q) || a.telefone?.includes(q.replace(/\D/g, '') || q))
+  }, [alunos.data, busca, aba])
 
   const planosAtivos = (planos.data ?? []).filter((p) => p.ativo)
 
@@ -101,12 +130,32 @@ export function Alunos() {
       />
       <Erro erro={alunos.error ?? acao.error} />
 
-      <input
-        className="busca" type="search" aria-label="Buscar aluno"
-        placeholder="Buscar por nome ou telefone…"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-      />
+      <div className="filtros filtros-com-busca">
+        <div className="filtros-abas" role="tablist" aria-label="Filtrar alunos">
+        {ABAS.map((t) => (
+          <button
+            key={t.valor}
+            role="tab"
+            aria-selected={aba === t.valor}
+            className={aba === t.valor ? 'filtro ativo' : 'filtro'}
+            onClick={() => setAba(t.valor)}
+          >
+            {t.rotulo}
+            <span className={t.valor === 'emAtraso' && contagem.emAtraso > 0 ? 'contador contador-alerta' : 'contador'}>
+              {contagem[t.valor]}
+            </span>
+          </button>
+        ))}
+        </div>
+        <input
+          className="busca busca-filtros"
+          type="search"
+          aria-label="Buscar aluno"
+          placeholder="Buscar por nome ou telefone"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />
+      </div>
 
       <section className="painel painel-tabela">
         {alunos.data?.length === 0 ? (
@@ -117,6 +166,7 @@ export function Alunos() {
               <tr>
                 <th>Nome</th>
                 <th>Telefone</th>
+                <th>Situação</th>
                 <th>Plano</th>
                 <th className="num">Mensalidade</th>
                 <th className="num">Vencimento</th>
@@ -124,14 +174,23 @@ export function Alunos() {
               </tr>
             </thead>
             <tbody>
+              {filtrados.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="tabela-vazia">
+                    Nenhum aluno nesta situação{busca ? ' com essa busca' : ''}.
+                  </td>
+                </tr>
+              )}
               {filtrados.map((a) => (
                 <tr key={a.id} className={a.ativo ? '' : 'inativo'}>
                   <td>
                     {a.nome}
-                    {!a.ativo && <span className="etiqueta">Inativo</span>}
                   </td>
-                  <td>{telefone(a.telefone)}</td>
-                  <td>{a.assinatura ? a.assinatura.plano : <span className="suave">Sem plano</span>}</td>
+                  <td className="nowrap">{telefone(a.telefone)}</td>
+                  <td>
+                    <SituacaoAluno aluno={a} />
+                  </td>
+                  <td>{a.assinatura?.plano ?? ''}</td>
                   <td className="num">{a.assinatura ? brl(a.assinatura.valor) : ''}</td>
                   <td className="num">{a.assinatura ? `Dia ${a.assinatura.diaVencimento}` : ''}</td>
                   <td className="col-acoes">
@@ -261,4 +320,12 @@ export function Alunos() {
       </Modal>
     </>
   )
+}
+
+function SituacaoAluno({ aluno }: { aluno: Aluno }) {
+  const s = situacao(aluno)
+  if (s === 'emAtraso') return <span className="status status-vencida">{brl(aluno.emAtraso)} em atraso</span>
+  if (s === 'emDia') return <span className="status status-paga">Em dia</span>
+  if (s === 'semPlano') return <span className="status status-cancelada">Sem plano</span>
+  return <span className="status status-cancelada">Inativo</span>
 }

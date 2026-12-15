@@ -3,6 +3,8 @@ package dev.samuelneves.mensalli.aluno;
 import dev.samuelneves.mensalli.assinatura.Assinatura;
 import dev.samuelneves.mensalli.assinatura.AssinaturaRepository;
 import dev.samuelneves.mensalli.assinatura.StatusAssinatura;
+import dev.samuelneves.mensalli.cobranca.CobrancaRepository;
+import dev.samuelneves.mensalli.cobranca.Inadimplente;
 import dev.samuelneves.mensalli.common.BusinessException;
 import dev.samuelneves.mensalli.common.CurrentUser;
 import dev.samuelneves.mensalli.common.NotFoundException;
@@ -27,11 +29,14 @@ public class AlunoController {
 
     private final AlunoRepository alunos;
     private final AssinaturaRepository assinaturas;
+    private final CobrancaRepository cobrancas;
     private final CurrentUser currentUser;
 
-    public AlunoController(AlunoRepository alunos, AssinaturaRepository assinaturas, CurrentUser currentUser) {
+    public AlunoController(AlunoRepository alunos, AssinaturaRepository assinaturas, CobrancaRepository cobrancas,
+                           CurrentUser currentUser) {
         this.alunos = alunos;
         this.assinaturas = assinaturas;
+        this.cobrancas = cobrancas;
         this.currentUser = currentUser;
     }
 
@@ -47,7 +52,8 @@ public class AlunoController {
     }
 
     public record AlunoResponse(UUID id, String nome, String cpf, String email, String telefone,
-                                boolean ativo, AssinaturaResumo assinatura) {
+                                boolean ativo, AssinaturaResumo assinatura,
+                                /* total em atraso; null quando o aluno está em dia */ BigDecimal emAtraso) {
     }
 
     @GetMapping
@@ -56,15 +62,17 @@ public class AlunoController {
         UUID tenantId = currentUser.tenantId();
         Map<UUID, Assinatura> ativas = assinaturas.listarPorStatus(tenantId, StatusAssinatura.ATIVA).stream()
                 .collect(Collectors.toMap(a -> a.getAluno().getId(), Function.identity()));
+        Map<UUID, BigDecimal> atrasos = cobrancas.inadimplentes(tenantId).stream()
+                .collect(Collectors.toMap(Inadimplente::alunoId, Inadimplente::total));
         return alunos.findByTenantIdOrderByNomeAsc(tenantId).stream()
-                .map(a -> toResponse(a, ativas.get(a.getId())))
+                .map(a -> toResponse(a, ativas.get(a.getId()), atrasos.get(a.getId())))
                 .toList();
     }
 
     @GetMapping("/{id}")
     @Transactional(readOnly = true)
     public AlunoResponse buscar(@PathVariable UUID id) {
-        return toResponse(buscarDoTenant(id), null);
+        return toResponse(buscarDoTenant(id), null, null);
     }
 
     @PostMapping
@@ -74,7 +82,7 @@ public class AlunoController {
         Aluno aluno = new Aluno();
         aluno.setTenantId(currentUser.tenantId());
         aplicar(aluno, req);
-        return toResponse(alunos.save(aluno), null);
+        return toResponse(alunos.save(aluno), null, null);
     }
 
     @PutMapping("/{id}")
@@ -82,7 +90,7 @@ public class AlunoController {
     public AlunoResponse atualizar(@PathVariable UUID id, @Valid @RequestBody AlunoRequest req) {
         Aluno aluno = buscarDoTenant(id);
         aplicar(aluno, req);
-        return toResponse(aluno, null);
+        return toResponse(aluno, null, null);
     }
 
     /** Desativa o aluno. Exige que a assinatura ativa seja cancelada antes. */
@@ -94,7 +102,7 @@ public class AlunoController {
             throw new BusinessException("Cancele a assinatura ativa antes de desativar o aluno");
         }
         aluno.setAtivo(false);
-        return toResponse(aluno, null);
+        return toResponse(aluno, null, null);
     }
 
     @PostMapping("/{id}/reativar")
@@ -102,7 +110,7 @@ public class AlunoController {
     public AlunoResponse reativar(@PathVariable UUID id) {
         Aluno aluno = buscarDoTenant(id);
         aluno.setAtivo(true);
-        return toResponse(aluno, null);
+        return toResponse(aluno, null, null);
     }
 
     private Aluno buscarDoTenant(UUID id) {
@@ -135,9 +143,10 @@ public class AlunoController {
         return d.isEmpty() ? null : d;
     }
 
-    private AlunoResponse toResponse(Aluno a, Assinatura ass) {
+    private AlunoResponse toResponse(Aluno a, Assinatura ass, BigDecimal emAtraso) {
         AssinaturaResumo resumo = ass == null ? null : new AssinaturaResumo(
                 ass.getId(), ass.getPlano().getNome(), ass.getPlano().getValor(), ass.getDiaVencimento());
-        return new AlunoResponse(a.getId(), a.getNome(), a.getCpf(), a.getEmail(), a.getTelefone(), a.isAtivo(), resumo);
+        return new AlunoResponse(a.getId(), a.getNome(), a.getCpf(), a.getEmail(), a.getTelefone(), a.isAtivo(), resumo,
+                emAtraso);
     }
 }

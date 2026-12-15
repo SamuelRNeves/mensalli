@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { BarrasMensais, RoscaPlanos } from '../components/graficos'
 import { Erro, Vazio } from '../components/ui'
 import { api } from '../lib/api'
 import { brl, competencia, data, hojeISO, linkWhatsAppAtraso, nomeMes, somarDias } from '../lib/format'
@@ -99,16 +100,40 @@ export function Dashboard() {
             <dd>{previsto > 0 ? `${pct(atraso).toFixed(1).replace('.', ',')}%` : '–'}</dd>
           </div>
           <div>
-            <dt>Alunos em atraso</dt>
-            <dd>{d?.inadimplentes.length ?? '–'}</dd>
+            <dt>Receita mensal dos planos</dt>
+            <dd>{d ? brl(d.receitaMensalPrevista) : '–'}</dd>
           </div>
         </dl>
       </section>
 
+      <div className="colunas colunas-graficos">
+        <section className="painel">
+          <header className="painel-topo">
+            <h2>Mensalidades dos últimos 6 meses</h2>
+          </header>
+          <div className="painel-corpo">{d && <BarrasMensais dados={d.historico} />}</div>
+        </section>
+        <section className="painel">
+          <header className="painel-topo">
+            <h2>Receita por plano</h2>
+            <Link to="/planos" className="link">
+              Planos
+            </Link>
+          </header>
+          <div className="painel-corpo">
+            {d && d.receitaPorPlano.length === 0 ? (
+              <Vazio titulo="Nenhum aluno com plano ativo">Vincule alunos a planos para ver de onde vem sua receita.</Vazio>
+            ) : (
+              d && <RoscaPlanos dados={d.receitaPorPlano} />
+            )}
+          </div>
+        </section>
+      </div>
+
       <div className="colunas">
         <section className="painel">
           <header className="painel-topo">
-            <h2>Em atraso</h2>
+            <h2>Em atraso{d && d.inadimplentes.length > 0 ? ` (${d.inadimplentes.length})` : ''}</h2>
             {d && d.inadimplentes.length > 0 && (
               <Link to="/cobrancas?status=VENCIDA" className="link">
                 Ver cobranças

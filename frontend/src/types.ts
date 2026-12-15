@@ -31,6 +31,8 @@ export interface Aluno {
   telefone: string | null
   ativo: boolean
   assinatura: { id: string; plano: string; valor: number; diaVencimento: number } | null
+  /** total em atraso; null quando está em dia */
+  emAtraso: number | null
 }
 
 export interface Assinatura {
@@ -78,7 +80,24 @@ export interface Dashboard {
   aReceberNoMes: number
   totalVencido: number
   alunosAtivos: number
+  receitaMensalPrevista: number
   inadimplentes: Inadimplente[]
+  historico: MesHistorico[]
+  receitaPorPlano: ReceitaPlano[]
+}
+
+export interface MesHistorico {
+  competencia: string
+  pago: number
+  aVencer: number
+  emAtraso: number
+}
+
+export interface ReceitaPlano {
+  planoId: string
+  plano: string
+  alunos: number
+  receitaMensal: number
 }
 
 export interface Configuracao {
