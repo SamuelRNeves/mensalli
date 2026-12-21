@@ -7,6 +7,7 @@ O Mensalli gera a mensalidade de cada aluno automaticamente, emite a cobrança p
 ![Visão geral](docs/dashboard.png)
 ![Cobranças](docs/cobrancas.png)
 ![Acesso](docs/login.png)
+![Lembretes](docs/lembretes.png)
 ![No celular](docs/mobile.png)
 
 > Screenshots com dados fictícios.
@@ -22,6 +23,7 @@ O Mensalli gera a mensalidade de cada aluno automaticamente, emite a cobrança p
 - **Modo manual**: funciona sem Asaas, com baixa manual para quem pagou em dinheiro ou Pix direto
 - **Painel** com recebido no mês, a receber, em atraso e lista de inadimplentes
 - **Cobrança por WhatsApp** com mensagem pronta e link da fatura
+- **Régua de cobrança por e-mail**: lembrete antes do vencimento, no dia, dois avisos de atraso e recibo de pagamento, com prévia do e-mail e histórico de envios
 - **App instalável no celular (PWA)**: ícone na tela inicial, barra de navegação inferior, listas em cartões e ações em folhas que sobem de baixo
 
 ## Arquitetura
@@ -47,6 +49,8 @@ flowchart LR
 | **Chave de API criptografada com AES-GCM** | Um vazamento do banco não expõe as contas de pagamento dos clientes. |
 | **Webhook com token por tenant e comparação em tempo constante** | Cada negócio tem URL e token próprios. `MessageDigest.isEqual` evita ataque de timing. |
 | **`PAYMENT_DELETED` só cancela cobrança em aberto** | Uma baixa manual remove a fatura no Asaas, e o evento resultante não pode desfazer o "paga". |
+| **Lembrete registrado antes de ser enviado** | A constraint única `(cobrança, etapa, canal)` garante que o aluno nunca recebe o mesmo aviso duas vezes, mesmo com duas execuções ao mesmo tempo. |
+| **Recibo enviado depois do commit e fora da requisição** | `@TransactionalEventListener` + `@Async`: o webhook do Asaas responde na hora, mesmo se o servidor de e-mail estiver lento. |
 | **Regras de calendário numa classe pura** | `CalendarioCobranca` não depende de banco nem de Spring, então é testada com testes unitários simples. |
 
 ## Como rodar
@@ -77,6 +81,19 @@ Crie uma conta na tela inicial, cadastre um plano, um aluno e assine o plano. Se
 3. No Asaas, em *Integrações → Webhooks*, cadastre a URL e o token mostrados na tela.
    Para receber webhooks em ambiente local, exponha a API com um túnel (ex.: `cloudflared tunnel --url http://localhost:8080`) e defina `MENSALLI_PUBLIC_URL` com a URL do túnel.
 
+### Testando os e-mails da régua (Mailpit)
+
+O Mailpit é uma caixa de entrada falsa: os lembretes chegam nele em vez de irem para os alunos.
+
+```powershell
+docker compose up -d db mailpit
+cd backend
+$env:SPRING_MAIL_HOST="localhost"; $env:SPRING_MAIL_PORT="1025"; $env:SPRING_MAIL_SMTP_AUTH="false"
+.\mvnw.cmd spring-boot:run
+```
+
+Abra http://localhost:8025 para ver os e-mails. Em **Lembretes → Ver e-mail → Enviar este exemplo para meu e-mail** dá para disparar um na hora. Sem `SPRING_MAIL_HOST`, a régua roda em **modo simulado**: registra o histórico e o log, mas não envia nada.
+
 ### Variáveis de ambiente (API)
 
 | Variável | Padrão | Descrição |
@@ -88,6 +105,9 @@ Crie uma conta na tela inicial, cadastre um plano, um aluno e assine o plano. Se
 | `MENSALLI_CORS_ORIGINS` | `http://localhost:5173` | Origens do frontend, separadas por vírgula |
 | `MENSALLI_DIAS_ANTECEDENCIA` | `7` | Dias antes do vencimento em que a cobrança é gerada |
 | `MENSALLI_BILLING_CRON` | `0 0 6 * * *` | Horário da rotina diária (fuso de Brasília) |
+| `SPRING_MAIL_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` | (vazio) | SMTP para os lembretes. Vazio = modo simulado |
+| `MENSALLI_MAIL_FROM` | `Mensalli <nao-responda@mensalli.local>` | Remetente. O aluno vê o nome do negócio; as respostas vão para o e-mail do dono |
+| `MENSALLI_LEMBRETES_CRON` | `0 0 8 * * *` | Horário da régua de lembretes |
 
 > ⚠️ Em produção, **sempre** defina `MENSALLI_JWT_SECRET` e `MENSALLI_CRYPTO_KEY`. Se trocar a chave de criptografia depois, as chaves do Asaas já salvas deixam de abrir.
 
@@ -108,6 +128,10 @@ Crie uma conta na tela inicial, cadastre um plano, um aluno e assine o plano. Se
 | POST | `/api/cobrancas/{id}/sincronizar` | Reenvia ao Asaas |
 | POST | `/api/cobrancas/gerar` | Roda a rotina diária agora |
 | GET/PUT/DELETE | `/api/configuracao[/asaas]` | Dados do negócio e integração Asaas |
+| GET/PUT | `/api/regua` | Configuração da régua de lembretes |
+| GET | `/api/regua/previa?etapa=` | Prévia do e-mail de uma etapa |
+| POST | `/api/regua/teste?etapa=` | Envia a prévia para o e-mail do usuário |
+| GET | `/api/regua/historico` | Últimos 50 lembretes enviados |
 | POST | `/api/webhooks/asaas/{tenantId}` | Webhook do Asaas (público, autenticado por token) |
 
 ## Testes
@@ -120,7 +144,8 @@ cd backend
 ## Roadmap
 
 - [ ] **Pix Automático**: o aluno autoriza uma vez e a mensalidade é debitada sozinha
-- [ ] **Lembretes automáticos no WhatsApp** pela API oficial (antes e depois do vencimento)
+- [x] Régua de cobrança por e-mail
+- [ ] **Lembretes no WhatsApp** pela API oficial, reaproveitando a régua
 - [ ] Integrar o **[Relay](https://github.com/SamuelRNeves)**, meu serviço de entrega de webhooks com fila e retry, na entrada dos eventos do Asaas
 - [ ] Área do aluno (ver e pagar faturas)
 - [ ] Relatórios de receita por mês e taxa de inadimplência

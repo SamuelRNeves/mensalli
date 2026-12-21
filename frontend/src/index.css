@@ -120,6 +120,7 @@ a { color: var(--info); }
 .aviso { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1rem; border-radius: var(--raio); margin-bottom: 1.25rem; font-size: 0.9rem; border-left: 3px solid; }
 .aviso-erro { background: var(--atraso-claro); color: var(--atraso); border-color: var(--atraso); }
 .aviso-info { background: var(--info-claro); color: var(--info); border-color: var(--info); }
+.aviso-alerta { background: var(--aberto-claro); color: var(--aberto); border-color: var(--aberto); }
 .aviso-ok { background: var(--pago-claro); color: var(--pago); border-color: var(--pago); }
 
 /* ---------- resumo (tela inicial) ---------- */
@@ -451,4 +452,43 @@ input:focus, select:focus { outline: none; border-color: var(--marinho-3); box-s
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
   .modal { animation: subir 0.2s ease-out; }
   @keyframes subir { from { transform: translateY(24px); opacity: 0.6; } }
+}
+
+/* ---------- lembretes: chave liga/desliga e régua ---------- */
+.chave { position: relative; width: 42px; height: 24px; flex: none; border-radius: 12px; border: 0; padding: 0; cursor: pointer; background: var(--linha-forte); transition: background 0.15s; }
+.chave span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 34, 64, 0.3); transition: transform 0.15s; }
+.chave[aria-checked='true'] { background: var(--pago); }
+.chave[aria-checked='true'] span { transform: translateX(18px); }
+.chave-rotulo { display: flex; align-items: center; gap: 0.6rem; font-size: 0.88rem; font-weight: 500; color: var(--texto-2); }
+@media (prefers-reduced-motion: reduce) { .chave, .chave span { transition: none; } }
+
+.regua { list-style: none; margin: 0; padding: 0.5rem 1.25rem; }
+.regua-desligada { opacity: 0.5; }
+.regua-etapa { position: relative; display: grid; grid-template-columns: 20px 1fr auto auto; align-items: center; gap: 1rem; padding: 0.9rem 0; }
+.regua-etapa + .regua-etapa { border-top: 1px solid var(--linha); }
+/* linha vertical ligando as etapas: é uma sequência no tempo */
+.regua-etapa::before { content: ''; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--linha); }
+.regua-etapa:first-child::before { top: 50%; }
+.regua-etapa:last-child::before { bottom: 50%; }
+.regua-marco { position: relative; width: 12px; height: 12px; margin-left: 4px; border-radius: 50%; background: var(--marinho); box-shadow: 0 0 0 4px var(--superficie); }
+.regua-etapa.desligada .regua-marco { background: var(--superficie); border: 2px solid var(--linha-forte); }
+.regua-etapa.desligada .regua-texto { color: var(--texto-3); }
+.regua-texto { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.regua-texto strong { font-weight: 600; }
+.regua-quando { font-size: 0.86rem; color: var(--texto-2); }
+.dias { width: 56px; height: 30px; padding: 0 0.4rem; text-align: center; font-size: 0.9rem; margin-right: 0.15rem; }
+.painel-rodape { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-top: 1px solid var(--linha); background: #f8f9fb; border-radius: 0 0 var(--raio-g) var(--raio-g); }
+
+.previa-assunto { font-size: 0.9rem; margin-bottom: 0.75rem; }
+.previa-email { width: 100%; height: 420px; border: 1px solid var(--linha); border-radius: var(--raio); background: var(--fundo); }
+.previa-nota { font-size: 0.8rem; margin: 0.5rem 0 1rem; }
+
+@media (max-width: 760px) {
+  .regua { padding: 0.25rem 1rem; }
+  .regua-etapa { grid-template-columns: 20px 1fr auto; row-gap: 0.4rem; }
+  .regua-etapa .acao { grid-column: 2; grid-row: 2; justify-self: start; padding: 0; }
+  .regua-etapa .chave { grid-column: 3; grid-row: 1; }
+  .painel-rodape { flex-direction: column; align-items: stretch; text-align: center; }
+  .painel-rodape .btn { height: 46px; }
+  .previa-email { height: 360px; }
 }

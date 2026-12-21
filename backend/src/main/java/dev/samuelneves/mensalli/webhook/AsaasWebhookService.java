@@ -6,6 +6,8 @@ import dev.samuelneves.mensalli.cobranca.CobrancaRepository;
 import dev.samuelneves.mensalli.cobranca.StatusCobranca;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import dev.samuelneves.mensalli.lembrete.PagamentoConfirmado;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,10 +26,13 @@ public class AsaasWebhookService {
 
     private final WebhookEventoRepository eventos;
     private final CobrancaRepository cobrancas;
+    private final ApplicationEventPublisher publisher;
 
-    public AsaasWebhookService(WebhookEventoRepository eventos, CobrancaRepository cobrancas) {
+    public AsaasWebhookService(WebhookEventoRepository eventos, CobrancaRepository cobrancas,
+                               ApplicationEventPublisher publisher) {
         this.eventos = eventos;
         this.cobrancas = cobrancas;
+        this.publisher = publisher;
     }
 
     /**
@@ -72,7 +77,10 @@ public class AsaasWebhookService {
     private void aplicar(Cobranca c, WebhookPayload payload) {
         switch (payload.event()) {
             case "PAYMENT_RECEIVED", "PAYMENT_CONFIRMED" -> {
-                if (c.getStatus() != StatusCobranca.PAGA) c.marcarPaga(dataPagamento(payload), false);
+                if (c.getStatus() != StatusCobranca.PAGA) {
+                    c.marcarPaga(dataPagamento(payload), false);
+                    publisher.publishEvent(new PagamentoConfirmado(c.getId())); // recibo sai depois do commit
+                }
             }
             case "PAYMENT_OVERDUE" -> {
                 if (c.getStatus() == StatusCobranca.PENDENTE) c.setStatus(StatusCobranca.VENCIDA);

@@ -10,4 +10,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     Optional<Usuario> findByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCase(String email);
+
+    /** Dono do negócio (primeiro usuário cadastrado) — recebe as respostas dos alunos aos lembretes. */
+    Optional<Usuario> findFirstByTenantIdOrderByCriadoEmAsc(UUID tenantId);
 }

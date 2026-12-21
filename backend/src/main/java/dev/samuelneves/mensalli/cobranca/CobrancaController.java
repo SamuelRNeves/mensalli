@@ -8,6 +8,8 @@ import dev.samuelneves.mensalli.common.NotFoundException;
 import dev.samuelneves.mensalli.config.MensalliProperties;
 import dev.samuelneves.mensalli.tenant.Tenant;
 import dev.samuelneves.mensalli.tenant.TenantRepository;
+import dev.samuelneves.mensalli.lembrete.PagamentoConfirmado;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -32,11 +34,14 @@ public class CobrancaController {
     private final GeradorCobrancas gerador;
     private final TransactionTemplate tx;
     private final CurrentUser currentUser;
+    private final ApplicationEventPublisher publisher;
     private final ZoneId zona;
 
     public CobrancaController(CobrancaRepository cobrancas, TenantRepository tenants,
                               IntegracaoAsaasService integracao, GeradorCobrancas gerador,
-                              TransactionTemplate tx, CurrentUser currentUser, MensalliProperties props) {
+                              TransactionTemplate tx, CurrentUser currentUser, ApplicationEventPublisher publisher,
+                              MensalliProperties props) {
+        this.publisher = publisher;
         this.cobrancas = cobrancas;
         this.tenants = tenants;
         this.integracao = integracao;
@@ -83,6 +88,7 @@ public class CobrancaController {
             Cobranca cob = buscar(id, tenantId);
             if (!cob.isEmAberto()) throw new BusinessException("Só é possível dar baixa em cobrança em aberto");
             cob.marcarPaga(OffsetDateTime.now(), true);
+            publisher.publishEvent(new PagamentoConfirmado(cob.getId())); // recibo sai depois do commit
             cob.getAluno().getNome(); // inicializa para a resposta
             return cob;
         });

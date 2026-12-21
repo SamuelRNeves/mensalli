@@ -21,6 +21,17 @@ public interface CobrancaRepository extends JpaRepository<Cobranca, UUID> {
 
     Optional<Cobranca> findByAsaasPaymentId(String asaasPaymentId);
 
+    /** Cobranças em aberto de todos os negócios com a régua ligada, para o envio diário de lembretes. */
+    @Query("""
+            select c from Cobranca c join fetch c.aluno
+            where c.status in (dev.samuelneves.mensalli.cobranca.StatusCobranca.PENDENTE,
+                               dev.samuelneves.mensalli.cobranca.StatusCobranca.VENCIDA)
+            and c.vencimento between :de and :ate
+            and c.aluno.email is not null
+            and c.tenantId in (select t.id from Tenant t where t.regua.ativa = true)
+            """)
+    List<Cobranca> emAbertoParaLembrete(@Param("de") LocalDate de, @Param("ate") LocalDate ate);
+
     @Query("""
             select c from Cobranca c join fetch c.aluno
             where c.tenantId = :tenantId

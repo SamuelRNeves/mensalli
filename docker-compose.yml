@@ -25,9 +25,20 @@ services:
       DATABASE_USER: mensalli
       DATABASE_PASSWORD: mensalli
       MENSALLI_CORS_ORIGINS: http://localhost:5173
+      # E-mails dos lembretes vão para o Mailpit (caixa de entrada de teste em http://localhost:8025)
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+      SPRING_MAIL_SMTP_AUTH: "false"
       # Em produção, defina MENSALLI_JWT_SECRET, MENSALLI_CRYPTO_KEY e MENSALLI_PUBLIC_URL
     ports:
       - "8080:8080"
+
+  # Caixa de entrada falsa para testar os lembretes sem mandar e-mail de verdade
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # tela web: http://localhost:8025
 
 volumes:
   pgdata:

@@ -113,3 +113,27 @@ export interface ResultadoGeracao {
   enviadasAsaas: number
   vencidasMarcadas: number
 }
+
+export type EtapaLembrete = 'ANTES' | 'NO_DIA' | 'ATRASO_1' | 'ATRASO_2' | 'RECIBO'
+
+export interface Regua {
+  ativa: boolean
+  diasAntes: number
+  noDia: boolean
+  atrasoDias1: number
+  atrasoDias2: number
+  recibo: boolean
+  /** false = sem servidor de e-mail configurado: lembretes só ficam registrados */
+  envioReal: boolean
+  alunosSemEmail: number
+}
+
+export interface HistoricoLembrete {
+  id: string
+  enviadoEm: string
+  etapa: EtapaLembrete
+  status: 'PENDENTE' | 'ENVIADO' | 'SIMULADO' | 'FALHOU'
+  destino: string
+  erro: string | null
+  aluno: string
+}

@@ -15,6 +15,14 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+  # E-mail: o envio real só é ligado quando SPRING_MAIL_HOST for definido.
+  # Sem ele, os lembretes são "simulados" (registrados no histórico e no log).
+  mail:
+    properties:
+      mail.smtp.auth: ${SPRING_MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
 
 server:
   port: ${PORT:8080}
@@ -40,6 +48,11 @@ mensalli:
     dias-antecedencia: ${MENSALLI_DIAS_ANTECEDENCIA:7}
     cron: ${MENSALLI_BILLING_CRON:0 0 6 * * *}
     zone: America/Sao_Paulo
+  mail:
+    # Remetente dos lembretes. Use um endereço do seu domínio, verificado no provedor de e-mail.
+    from: ${MENSALLI_MAIL_FROM:Mensalli <nao-responda@mensalli.local>}
+    # Horário da régua de lembretes (depois da geração de cobranças das 06:00)
+    cron: ${MENSALLI_LEMBRETES_CRON:0 0 8 * * *}
   asaas:
     sandbox-url: https://api-sandbox.asaas.com/v3
     production-url: https://api.asaas.com/v3

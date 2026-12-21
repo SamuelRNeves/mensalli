@@ -30,6 +30,9 @@ public class Tenant {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private OffsetDateTime criadoEm;
 
+    @Embedded
+    private ReguaCobranca regua = new ReguaCobranca();
+
     @PrePersist
     void prePersist() {
         if (criadoEm == null) criadoEm = OffsetDateTime.now();
@@ -49,4 +52,6 @@ public class Tenant {
     public String getWebhookToken() { return webhookToken; }
     public void setWebhookToken(String webhookToken) { this.webhookToken = webhookToken; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
+    public ReguaCobranca getRegua() { return regua == null ? new ReguaCobranca() : regua; }
+    public void setRegua(ReguaCobranca regua) { this.regua = regua; }
 }

@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/cobrancas', label: 'Cobranças' },
   { to: '/alunos', label: 'Alunos' },
   { to: '/planos', label: 'Planos' },
+  { to: '/lembretes', label: 'Lembretes' },
   { to: '/configuracoes', label: 'Configurações' },
 ]
 
@@ -22,7 +23,7 @@ export function Layout() {
   const { usuario, sair } = useAuth()
   const [menuAberto, setMenuAberto] = useState(false)
   const { pathname } = useLocation()
-  const emMais = pathname.startsWith('/planos') || pathname.startsWith('/configuracoes')
+  const emMais = ['/planos', '/lembretes', '/configuracoes'].some((p) => pathname.startsWith(p))
 
   return (
     <div className="app">
@@ -78,6 +79,10 @@ export function Layout() {
         <div className="folha-lista">
           <Link to="/planos" className="folha-item" onClick={() => setMenuAberto(false)}>
             Planos
+            <IconeSeta />
+          </Link>
+          <Link to="/lembretes" className="folha-item" onClick={() => setMenuAberto(false)}>
+            Lembretes automáticos
             <IconeSeta />
           </Link>
           <Link to="/configuracoes" className="folha-item" onClick={() => setMenuAberto(false)}>

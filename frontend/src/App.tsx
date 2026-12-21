@@ -6,6 +6,7 @@ import { Login, Registrar } from './pages/AuthPages'
 import { Cobrancas } from './pages/Cobrancas'
 import { Configuracoes } from './pages/Configuracoes'
 import { Dashboard } from './pages/Dashboard'
+import { Lembretes } from './pages/Lembretes'
 import { Planos } from './pages/Planos'
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="cobrancas" element={<Cobrancas />} />
         <Route path="alunos" element={<Alunos />} />
         <Route path="planos" element={<Planos />} />
+        <Route path="lembretes" element={<Lembretes />} />
         <Route path="configuracoes" element={<Configuracoes />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
