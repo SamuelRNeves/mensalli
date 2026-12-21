@@ -1,6 +1,8 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { Logo } from './ui'
+import { IconeAlunos, IconeCobrancas, IconeMais, IconeResumo, IconeSeta } from './icones'
+import { Logo, Modal } from './ui'
 
 const LINKS = [
   { to: '/', label: 'Resumo', end: true },
@@ -18,6 +20,10 @@ function iniciais(nome: string | undefined) {
 
 export function Layout() {
   const { usuario, sair } = useAuth()
+  const [menuAberto, setMenuAberto] = useState(false)
+  const { pathname } = useLocation()
+  const emMais = pathname.startsWith('/planos') || pathname.startsWith('/configuracoes')
+
   return (
     <div className="app">
       <header className="topbar">
@@ -43,9 +49,49 @@ export function Layout() {
           </div>
         </div>
       </header>
+
       <main className="pagina">
         <Outlet />
       </main>
+
+      {/* Barra inferior: só aparece no celular */}
+      <nav className="tabbar" aria-label="Principal">
+        <NavLink to="/" end className={({ isActive }) => (isActive ? 'tab-item ativo' : 'tab-item')}>
+          <IconeResumo />
+          Resumo
+        </NavLink>
+        <NavLink to="/cobrancas" className={({ isActive }) => (isActive ? 'tab-item ativo' : 'tab-item')}>
+          <IconeCobrancas />
+          Cobranças
+        </NavLink>
+        <NavLink to="/alunos" className={({ isActive }) => (isActive ? 'tab-item ativo' : 'tab-item')}>
+          <IconeAlunos />
+          Alunos
+        </NavLink>
+        <button className={emMais ? 'tab-item ativo' : 'tab-item'} onClick={() => setMenuAberto(true)}>
+          <IconeMais />
+          Mais
+        </button>
+      </nav>
+
+      <Modal titulo={usuario?.nomeNegocio ?? 'Menu'} aberto={menuAberto} onFechar={() => setMenuAberto(false)}>
+        <div className="folha-lista">
+          <Link to="/planos" className="folha-item" onClick={() => setMenuAberto(false)}>
+            Planos
+            <IconeSeta />
+          </Link>
+          <Link to="/configuracoes" className="folha-item" onClick={() => setMenuAberto(false)}>
+            Configurações e Asaas
+            <IconeSeta />
+          </Link>
+          <button className="folha-item folha-item-perigo" onClick={sair}>
+            Sair da conta
+          </button>
+        </div>
+        <p className="folha-rodape">
+          Conectado como {usuario?.nome} ({usuario?.email})
+        </p>
+      </Modal>
     </div>
   )
 }

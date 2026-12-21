@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { IconeSeta } from '../components/icones'
 import { Cabecalho, Erro, Modal, Vazio } from '../components/ui'
 import { api } from '../lib/api'
-import { brl, telefone } from '../lib/format'
+import { brl, linkWhatsAppAtraso, telefone } from '../lib/format'
+import { useMobile } from '../lib/useMobile'
 import type { Aluno, FormaPagamento, Plano } from '../types'
 
 type Aba = 'todos' | 'emDia' | 'emAtraso' | 'semPlano' | 'inativos'
@@ -40,6 +44,10 @@ export function Alunos() {
   const [editando, setEditando] = useState<Aluno | 'novo' | null>(null)
   const [form, setForm] = useState<FormAluno>(VAZIO)
   const [assinando, setAssinando] = useState<Aluno | null>(null)
+  const [selecionado, setSelecionado] = useState<Aluno | null>(null)
+  const mobile = useMobile()
+  const { usuario } = useAuth()
+  const [params, setParams] = useSearchParams()
   const [assinatura, setAssinatura] = useState({
     planoId: '',
     diaVencimento: 10,
@@ -94,6 +102,34 @@ export function Alunos() {
   }, [alunos.data, busca, aba])
 
   const planosAtivos = (planos.data ?? []).filter((p) => p.ativo)
+
+  useEffect(() => {
+    if (params.get('novo') === '1') {
+      abrirForm('novo')
+      setParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params])
+
+  type AcaoAluno = { rotulo: string; tom?: 'forte' | 'discreta'; executar: () => void }
+
+  /** Ações disponíveis para o aluno — as mesmas na tabela (computador) e na folha de ações (celular). */
+  function acoesDoAluno(a: Aluno): AcaoAluno[] {
+    const lista: AcaoAluno[] = [{ rotulo: 'Editar dados', executar: () => abrirForm(a) }]
+    if (a.ativo && !a.assinatura) lista.push({ rotulo: 'Vincular plano', tom: 'forte', executar: () => abrirAssinatura(a) })
+    if (a.assinatura)
+      lista.push({
+        rotulo: 'Encerrar plano',
+        tom: 'discreta',
+        executar: () =>
+          window.confirm(`Encerrar o plano de ${a.nome}? Novas cobranças deixam de ser geradas; as já emitidas continuam valendo.`) &&
+          acao.mutate(`/assinaturas/${a.assinatura!.id}/cancelar`),
+      })
+    if (a.ativo && !a.assinatura)
+      lista.push({ rotulo: 'Desativar aluno', tom: 'discreta', executar: () => acao.mutate(`/alunos/${a.id}/desativar`) })
+    if (!a.ativo) lista.push({ rotulo: 'Reativar aluno', executar: () => acao.mutate(`/alunos/${a.id}/reativar`) })
+    return lista
+  }
 
   function abrirForm(a: Aluno | 'novo') {
     salvar.reset()
@@ -157,6 +193,28 @@ export function Alunos() {
         />
       </div>
 
+      {mobile && alunos.data && alunos.data.length > 0 && (
+        <ul className="cartoes">
+          {filtrados.length === 0 && <li className="cartoes-vazio">Nenhum aluno nesta situação{busca ? ' com essa busca' : ''}.</li>}
+          {filtrados.map((a) => (
+            <li key={a.id}>
+              <button className={a.ativo ? 'cartao' : 'cartao inativo'} onClick={() => setSelecionado(a)}>
+                <span className="cartao-linha">
+                  <span className="cartao-titulo">{a.nome}</span>
+                  <span className="cartao-valor">{a.assinatura ? brl(a.assinatura.valor) : ''}</span>
+                </span>
+                <span className="cartao-linha">
+                  <SituacaoAluno aluno={a} />
+                  <span className="cartao-meta">{a.assinatura ? `${a.assinatura.plano}, dia ${a.assinatura.diaVencimento}` : ''}</span>
+                </span>
+                <span className="cartao-seta"><IconeSeta /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {(!mobile || alunos.data?.length === 0) && (
       <section className="painel painel-tabela">
         {alunos.data?.length === 0 ? (
           <Vazio titulo="Nenhum aluno cadastrado">Cadastre um aluno e vincule a um plano para começar a cobrar.</Vazio>
@@ -194,35 +252,11 @@ export function Alunos() {
                   <td className="num">{a.assinatura ? brl(a.assinatura.valor) : ''}</td>
                   <td className="num">{a.assinatura ? `Dia ${a.assinatura.diaVencimento}` : ''}</td>
                   <td className="col-acoes">
-                    <button className="acao" onClick={() => abrirForm(a)}>
-                      Editar
-                    </button>
-                    {a.ativo && !a.assinatura && (
-                      <button className="acao acao-forte" onClick={() => abrirAssinatura(a)}>
-                        Vincular plano
+                    {acoesDoAluno(a).map((ac) => (
+                      <button key={ac.rotulo} className={ac.tom ? `acao acao-${ac.tom}` : 'acao'} onClick={ac.executar}>
+                        {ac.rotulo.replace(' dados', '').replace(' aluno', '')}
                       </button>
-                    )}
-                    {a.assinatura && (
-                      <button
-                        className="acao acao-discreta"
-                        onClick={() =>
-                          window.confirm(`Encerrar o plano de ${a.nome}? Novas cobranças deixam de ser geradas; as já emitidas continuam valendo.`) &&
-                          acao.mutate(`/assinaturas/${a.assinatura!.id}/cancelar`)
-                        }
-                      >
-                        Encerrar plano
-                      </button>
-                    )}
-                    {a.ativo && !a.assinatura && (
-                      <button className="acao acao-discreta" onClick={() => acao.mutate(`/alunos/${a.id}/desativar`)}>
-                        Desativar
-                      </button>
-                    )}
-                    {!a.ativo && (
-                      <button className="acao" onClick={() => acao.mutate(`/alunos/${a.id}/reativar`)}>
-                        Reativar
-                      </button>
-                    )}
+                    ))}
                   </td>
                 </tr>
               ))}
@@ -230,6 +264,65 @@ export function Alunos() {
           </table>
         )}
       </section>
+      )}
+
+      <Modal titulo={selecionado?.nome ?? ''} aberto={selecionado !== null} onFechar={() => setSelecionado(null)}>
+        {selecionado && (
+          <>
+            <dl className="folha-dados">
+              <div>
+                <dt>Situação</dt>
+                <dd>
+                  <SituacaoAluno aluno={selecionado} />
+                </dd>
+              </div>
+              <div>
+                <dt>Plano</dt>
+                <dd>
+                  {selecionado.assinatura
+                    ? `${selecionado.assinatura.plano}, ${brl(selecionado.assinatura.valor)}, vence dia ${selecionado.assinatura.diaVencimento}`
+                    : 'Sem plano'}
+                </dd>
+              </div>
+              <div>
+                <dt>WhatsApp</dt>
+                <dd>{telefone(selecionado.telefone)}</dd>
+              </div>
+            </dl>
+            <div className="folha-lista">
+              {selecionado.emAtraso && selecionado.telefone && (
+                <a
+                  className="folha-item folha-item-forte"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    linkWhatsAppAtraso({
+                      telefone: selecionado.telefone,
+                      aluno: selecionado.nome,
+                      total: selecionado.emAtraso,
+                      negocio: usuario?.nomeNegocio ?? '',
+                    }) ?? undefined
+                  }
+                >
+                  Cobrar {brl(selecionado.emAtraso)} no WhatsApp
+                </a>
+              )}
+              {acoesDoAluno(selecionado).map((ac) => (
+                <button
+                  key={ac.rotulo}
+                  className={ac.tom === 'discreta' ? 'folha-item folha-item-perigo' : ac.tom === 'forte' ? 'folha-item folha-item-forte' : 'folha-item'}
+                  onClick={() => {
+                    setSelecionado(null)
+                    ac.executar()
+                  }}
+                >
+                  {ac.rotulo}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </Modal>
 
       <Modal titulo={editando === 'novo' ? 'Novo aluno' : 'Editar aluno'} aberto={editando !== null} onFechar={() => setEditando(null)}>
         <form className="form" onSubmit={submitAluno}>

@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { Cabecalho, Erro, Status, Vazio } from '../components/ui'
+import { IconeSeta } from '../components/icones'
+import { Cabecalho, Erro, Modal, Status, Vazio } from '../components/ui'
 import { api } from '../lib/api'
-import { brl, competencia, dataExtrato, linkWhatsApp } from '../lib/format'
+import { brl, competencia, data, dataExtrato, linkWhatsApp } from '../lib/format'
+import { useMobile } from '../lib/useMobile'
 import type { Cobranca, ResultadoGeracao, StatusCobranca } from '../types'
 
 const FILTROS: { valor: '' | StatusCobranca; rotulo: string }[] = [
@@ -55,6 +57,45 @@ export function Cobrancas() {
   }, [lista.data])
 
   const total = (lista.data ?? []).reduce((s, c) => s + Number(c.valor), 0)
+
+  const mobile = useMobile()
+  const [selecionada, setSelecionada] = useState<Cobranca | null>(null)
+
+  type AcaoCobranca = { rotulo: string; href?: string; executar?: () => void; tom?: 'forte' | 'discreta' }
+
+  /** Ações da cobrança — as mesmas na linha do extrato (computador) e na folha de ações (celular). */
+  function acoesDaCobranca(c: Cobranca): AcaoCobranca[] {
+    const aberta = c.status === 'PENDENTE' || c.status === 'VENCIDA'
+    const lista: AcaoCobranca[] = []
+    const wa = aberta
+      ? linkWhatsApp({
+          telefone: c.telefone,
+          aluno: c.aluno,
+          valor: c.valor,
+          vencimento: c.vencimento,
+          link: c.linkPagamento,
+          negocio: usuario?.nomeNegocio ?? '',
+        })
+      : null
+    if (wa) lista.push({ rotulo: 'WhatsApp', href: wa, tom: 'forte' })
+    if (c.linkPagamento) lista.push({ rotulo: 'Fatura', href: c.linkPagamento })
+    if (aberta && c.erroIntegracao)
+      lista.push({ rotulo: 'Tentar de novo', executar: () => acao.mutate({ id: c.id, tipo: 'sincronizar' }) })
+    if (aberta) {
+      lista.push({ rotulo: 'Registrar pagamento', executar: () => confirmar(c, 'pagar-manual') })
+      lista.push({ rotulo: 'Cancelar', executar: () => confirmar(c, 'cancelar'), tom: 'discreta' })
+    }
+    return lista
+  }
+
+  // Textos mais completos para os botões grandes da folha de ações no celular
+  const ROTULO_FOLHA: Record<string, string> = {
+    WhatsApp: 'Cobrar no WhatsApp',
+    Fatura: 'Abrir fatura (Pix e boleto)',
+    'Tentar de novo': 'Gerar link de pagamento de novo',
+    'Registrar pagamento': 'Registrar pagamento recebido por fora',
+    Cancelar: 'Cancelar cobrança',
+  }
 
   function confirmar(c: Cobranca, tipo: 'pagar-manual' | 'cancelar') {
     const msg =
@@ -117,16 +158,26 @@ export function Cobrancas() {
               <ul>
                 {itens.map((c) => {
                   const aberta = c.status === 'PENDENTE' || c.status === 'VENCIDA'
-                  const wa = aberta
-                    ? linkWhatsApp({
-                        telefone: c.telefone,
-                        aluno: c.aluno,
-                        valor: c.valor,
-                        vencimento: c.vencimento,
-                        link: c.linkPagamento,
-                        negocio: usuario?.nomeNegocio ?? '',
-                      })
-                    : null
+                  const valor = (
+                    <span className={`extrato-valor ${c.status === 'VENCIDA' ? 'valor-atraso' : ''}`}>{brl(c.valor)}</span>
+                  )
+                  if (mobile) {
+                    return (
+                      <li key={c.id}>
+                        <button className={`extrato-linha extrato-toque ${aberta ? '' : 'fechada'}`} onClick={() => setSelecionada(c)}>
+                          <span className="extrato-info">
+                            <span className="extrato-nome">{c.aluno}</span>
+                            <Status status={c.status} />
+                            {aberta && c.erroIntegracao && <span className="extrato-alerta">Sem link de pagamento</span>}
+                          </span>
+                          {valor}
+                          <span className="cartao-seta">
+                            <IconeSeta />
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  }
                   return (
                     <li key={c.id} className={`extrato-linha ${aberta ? '' : 'fechada'}`}>
                       <div className="extrato-info">
@@ -142,32 +193,18 @@ export function Cobrancas() {
                         )}
                       </div>
                       <Status status={c.status} />
-                      <span className={`extrato-valor ${c.status === 'VENCIDA' ? 'valor-atraso' : ''}`}>{brl(c.valor)}</span>
+                      {valor}
                       <div className="extrato-acoes">
-                        {wa && (
-                          <a className="acao" href={wa} target="_blank" rel="noreferrer">
-                            WhatsApp
-                          </a>
-                        )}
-                        {c.linkPagamento && (
-                          <a className="acao" href={c.linkPagamento} target="_blank" rel="noreferrer">
-                            Fatura
-                          </a>
-                        )}
-                        {aberta && c.erroIntegracao && (
-                          <button className="acao" onClick={() => acao.mutate({ id: c.id, tipo: 'sincronizar' })}>
-                            Tentar de novo
-                          </button>
-                        )}
-                        {aberta && (
-                          <>
-                            <button className="acao" onClick={() => confirmar(c, 'pagar-manual')}>
-                              Registrar pagamento
+                        {acoesDaCobranca(c).map((ac) =>
+                          ac.href ? (
+                            <a key={ac.rotulo} className="acao" href={ac.href} target="_blank" rel="noreferrer">
+                              {ac.rotulo}
+                            </a>
+                          ) : (
+                            <button key={ac.rotulo} className={ac.tom === 'discreta' ? 'acao acao-discreta' : 'acao'} onClick={ac.executar}>
+                              {ac.rotulo}
                             </button>
-                            <button className="acao acao-discreta" onClick={() => confirmar(c, 'cancelar')}>
-                              Cancelar
-                            </button>
-                          </>
+                          ),
                         )}
                       </div>
                     </li>
@@ -178,6 +215,68 @@ export function Cobrancas() {
           ))
         )}
       </section>
+
+      <Modal titulo={selecionada?.aluno ?? ''} aberto={selecionada !== null} onFechar={() => setSelecionada(null)}>
+        {selecionada && (
+          <>
+            <p className="folha-valor">{brl(selecionada.valor)}</p>
+            <dl className="folha-dados">
+              <div>
+                <dt>Situação</dt>
+                <dd>
+                  <Status status={selecionada.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>Vencimento</dt>
+                <dd>{data(selecionada.vencimento)}</dd>
+              </div>
+              <div>
+                <dt>Referência</dt>
+                <dd>Mensalidade de {competencia(selecionada.competencia)}</dd>
+              </div>
+              {selecionada.pagoEm && (
+                <div>
+                  <dt>Pago em</dt>
+                  <dd>
+                    {data(selecionada.pagoEm)}
+                    {selecionada.pagamentoManual ? ', registrado manualmente' : ''}
+                  </dd>
+                </div>
+              )}
+              {selecionada.erroIntegracao && (
+                <div>
+                  <dt>Aviso</dt>
+                  <dd className="extrato-alerta-texto">{selecionada.erroIntegracao}</dd>
+                </div>
+              )}
+            </dl>
+            <div className="folha-lista">
+              {acoesDaCobranca(selecionada).map((ac) => {
+                const classe =
+                  ac.tom === 'forte' ? 'folha-item folha-item-forte' : ac.tom === 'discreta' ? 'folha-item folha-item-perigo' : 'folha-item'
+                return ac.href ? (
+                  <a key={ac.rotulo} className={classe} href={ac.href} target="_blank" rel="noreferrer">
+                    {ROTULO_FOLHA[ac.rotulo] ?? ac.rotulo}
+                  </a>
+                ) : (
+                  <button
+                    key={ac.rotulo}
+                    className={classe}
+                    onClick={() => {
+                      setSelecionada(null)
+                      ac.executar?.()
+                    }}
+                  >
+                    {ROTULO_FOLHA[ac.rotulo] ?? ac.rotulo}
+                  </button>
+                )
+              })}
+              {acoesDaCobranca(selecionada).length === 0 && <p className="suave">Nenhuma ação disponível para esta cobrança.</p>}
+            </div>
+          </>
+        )}
+      </Modal>
     </>
   )
 }

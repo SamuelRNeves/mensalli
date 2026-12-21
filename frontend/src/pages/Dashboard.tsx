@@ -106,6 +106,22 @@ export function Dashboard() {
         </dl>
       </section>
 
+      {/* Atalhos para quem está na academia com o celular na mão (só aparecem no celular) */}
+      <nav className="atalhos" aria-label="Ações rápidas">
+        <Link to="/cobrancas?status=VENCIDA" className="atalho">
+          <strong>{d?.inadimplentes.length ?? 0}</strong>
+          Cobrar atrasados
+        </Link>
+        <Link to="/cobrancas?status=PENDENTE" className="atalho">
+          <strong>{pendentes.data?.length ?? 0}</strong>
+          Registrar pagamento
+        </Link>
+        <Link to="/alunos?novo=1" className="atalho">
+          <strong>+</strong>
+          Novo aluno
+        </Link>
+      </nav>
+
       <div className="colunas colunas-graficos">
         <section className="painel">
           <header className="painel-topo">

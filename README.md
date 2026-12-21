@@ -7,6 +7,7 @@ O Mensalli gera a mensalidade de cada aluno automaticamente, emite a cobrança p
 ![Visão geral](docs/dashboard.png)
 ![Cobranças](docs/cobrancas.png)
 ![Acesso](docs/login.png)
+![No celular](docs/mobile.png)
 
 > Screenshots com dados fictícios.
 
@@ -21,6 +22,7 @@ O Mensalli gera a mensalidade de cada aluno automaticamente, emite a cobrança p
 - **Modo manual**: funciona sem Asaas, com baixa manual para quem pagou em dinheiro ou Pix direto
 - **Painel** com recebido no mês, a receber, em atraso e lista de inadimplentes
 - **Cobrança por WhatsApp** com mensagem pronta e link da fatura
+- **App instalável no celular (PWA)**: ícone na tela inicial, barra de navegação inferior, listas em cartões e ações em folhas que sobem de baixo
 
 ## Arquitetura
 

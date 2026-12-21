@@ -53,16 +53,17 @@ export function linkWhatsAppAtraso(opts: {
   telefone: string | null
   aluno: string
   total: number
-  cobrancas: number
-  desde: string
+  cobrancas?: number
+  desde?: string
   negocio: string
 }) {
   if (!opts.telefone) return null
   const primeiroNome = opts.aluno.split(' ')[0]
-  const qtd = opts.cobrancas === 1 ? 'uma mensalidade' : `${opts.cobrancas} mensalidades`
+  const qtd =
+    opts.cobrancas === undefined ? 'pagamento' : opts.cobrancas === 1 ? 'uma mensalidade' : `${opts.cobrancas} mensalidades`
   const linhas = [
     `Oi, ${primeiroNome}! Tudo bem?`,
-    `Consta ${qtd} em aberto (${opts.negocio}), no total de ${brl(opts.total)} (a primeira venceu em ${data(opts.desde)}).`,
+    `Consta ${qtd} em aberto (${opts.negocio}), no total de ${brl(opts.total)}${opts.desde ? ` (a primeira venceu em ${data(opts.desde)})` : ''}.`,
     'Se já pagou, desconsidere. Se precisar do link de pagamento, é só me avisar.',
   ]
   return `https://wa.me/55${opts.telefone}?text=${encodeURIComponent(linhas.join('\n'))}`
