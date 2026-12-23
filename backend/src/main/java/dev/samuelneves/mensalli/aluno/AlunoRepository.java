@@ -15,4 +15,8 @@ public interface AlunoRepository extends JpaRepository<Aluno, UUID> {
     long countByTenantIdAndAtivoTrue(UUID tenantId);
 
     long countByTenantIdAndAtivoTrueAndEmailIsNull(UUID tenantId);
+
+    Optional<Aluno> findFirstByTenantIdAndCpf(UUID tenantId, String cpf);
+
+    List<Aluno> findByTenantIdAndNomeIgnoreCase(UUID tenantId, String nome);
 }

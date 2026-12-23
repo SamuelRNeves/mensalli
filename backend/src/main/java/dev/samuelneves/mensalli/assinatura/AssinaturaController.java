@@ -1,16 +1,8 @@
 package dev.samuelneves.mensalli.assinatura;
 
-import dev.samuelneves.mensalli.aluno.Aluno;
-import dev.samuelneves.mensalli.aluno.AlunoRepository;
-import dev.samuelneves.mensalli.cobranca.GeradorCobrancas;
-import dev.samuelneves.mensalli.cobranca.IntegracaoAsaasService;
-import dev.samuelneves.mensalli.common.BusinessException;
 import dev.samuelneves.mensalli.common.CurrentUser;
 import dev.samuelneves.mensalli.common.FormaPagamento;
 import dev.samuelneves.mensalli.common.NotFoundException;
-import dev.samuelneves.mensalli.config.MensalliProperties;
-import dev.samuelneves.mensalli.plano.Plano;
-import dev.samuelneves.mensalli.plano.PlanoRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -21,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,25 +21,16 @@ import java.util.UUID;
 public class AssinaturaController {
 
     private final AssinaturaRepository assinaturas;
-    private final AlunoRepository alunos;
-    private final PlanoRepository planos;
-    private final GeradorCobrancas gerador;
-    private final IntegracaoAsaasService integracao;
+    private final AssinaturaService assinaturaService;
     private final TransactionTemplate tx;
     private final CurrentUser currentUser;
-    private final ZoneId zona;
 
-    public AssinaturaController(AssinaturaRepository assinaturas, AlunoRepository alunos, PlanoRepository planos,
-                                GeradorCobrancas gerador, IntegracaoAsaasService integracao,
-                                TransactionTemplate tx, CurrentUser currentUser, MensalliProperties props) {
+    public AssinaturaController(AssinaturaRepository assinaturas, AssinaturaService assinaturaService,
+                                TransactionTemplate tx, CurrentUser currentUser) {
         this.assinaturas = assinaturas;
-        this.alunos = alunos;
-        this.planos = planos;
-        this.gerador = gerador;
-        this.integracao = integracao;
+        this.assinaturaService = assinaturaService;
         this.tx = tx;
         this.currentUser = currentUser;
-        this.zona = ZoneId.of(props.billing().zone());
     }
 
     public record AssinaturaRequest(
@@ -86,30 +68,9 @@ public class AssinaturaController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AssinaturaResponse criar(@Valid @RequestBody AssinaturaRequest req) {
-        UUID tenantId = currentUser.tenantId();
-        UUID id = tx.execute(s -> {
-            Aluno aluno = alunos.findByIdAndTenantId(req.alunoId(), tenantId)
-                    .orElseThrow(() -> new NotFoundException("Aluno não encontrado"));
-            Plano plano = planos.findByIdAndTenantId(req.planoId(), tenantId)
-                    .orElseThrow(() -> new NotFoundException("Plano não encontrado"));
-            if (!aluno.isAtivo()) throw new BusinessException("Aluno está desativado");
-            if (!plano.isAtivo()) throw new BusinessException("Plano está desativado");
-            if (assinaturas.existsByAlunoIdAndStatus(aluno.getId(), StatusAssinatura.ATIVA)) {
-                throw new BusinessException("Este aluno já tem uma assinatura ativa");
-            }
-            Assinatura a = new Assinatura();
-            a.setTenantId(tenantId);
-            a.setAluno(aluno);
-            a.setPlano(plano);
-            a.setDiaVencimento(req.diaVencimento());
-            a.setFormaPagamento(req.formaPagamento() == null ? FormaPagamento.INDEFINIDA : req.formaPagamento());
-            a.setInicio(req.inicio() == null ? LocalDate.now(zona) : req.inicio());
-            return assinaturas.save(a).getId();
-        });
-
-        Assinatura criada = carregar(id, tenantId);
-        gerador.gerarPara(criada, LocalDate.now(zona)).forEach(integracao::enviar);
-        return AssinaturaResponse.of(criada);
+        var resultado = assinaturaService.criarEGerarCobranca(currentUser.tenantId(), new AssinaturaService.Pedido(
+                req.alunoId(), req.planoId(), req.diaVencimento(), req.formaPagamento(), req.inicio()));
+        return AssinaturaResponse.of(resultado.assinatura());
     }
 
     /** Cancela a assinatura. Cobranças já geradas continuam valendo (cancele-as individualmente se preciso). */
@@ -125,7 +86,6 @@ public class AssinaturaController {
     }
 
     private Assinatura carregar(UUID id, UUID tenantId) {
-        return tx.execute(s -> assinaturas.buscarCompleta(id, tenantId)
-                .orElseThrow(() -> new NotFoundException("Assinatura não encontrada")));
+        return assinaturaService.carregar(id, tenantId);
     }
 }

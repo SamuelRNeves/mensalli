@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { IconeSeta } from '../components/icones'
+import { LinkMatricula } from '../components/LinkMatricula'
 import { Cabecalho, Erro, Modal, Vazio } from '../components/ui'
 import { api } from '../lib/api'
 import { brl, linkWhatsAppAtraso, telefone } from '../lib/format'
@@ -45,6 +46,7 @@ export function Alunos() {
   const [form, setForm] = useState<FormAluno>(VAZIO)
   const [assinando, setAssinando] = useState<Aluno | null>(null)
   const [selecionado, setSelecionado] = useState<Aluno | null>(null)
+  const [linkAberto, setLinkAberto] = useState(false)
   const mobile = useMobile()
   const { usuario } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -159,11 +161,20 @@ export function Alunos() {
         titulo="Alunos"
         descricao={alunos.data ? `${alunos.data.filter((a) => a.ativo).length} alunos ativos` : undefined}
         acoes={
-          <button className="btn btn-pri" onClick={() => abrirForm('novo')}>
-            Cadastrar aluno
-          </button>
+          <>
+            <button className="btn btn-sec" onClick={() => setLinkAberto(true)}>
+              Link de matrícula
+            </button>
+            <Link to="/alunos/importar" className="btn btn-sec esconder-celular">
+              Importar planilha
+            </Link>
+            <button className="btn btn-pri" onClick={() => abrirForm('novo')}>
+              Cadastrar aluno
+            </button>
+          </>
         }
       />
+      <LinkMatricula aberto={linkAberto} onFechar={() => setLinkAberto(false)} />
       <Erro erro={alunos.error ?? acao.error} />
 
       <div className="filtros filtros-com-busca">
@@ -200,7 +211,10 @@ export function Alunos() {
             <li key={a.id}>
               <button className={a.ativo ? 'cartao' : 'cartao inativo'} onClick={() => setSelecionado(a)}>
                 <span className="cartao-linha">
-                  <span className="cartao-titulo">{a.nome}</span>
+                  <span className="cartao-titulo">
+                    {a.nome}
+                    <Origem aluno={a} />
+                  </span>
                   <span className="cartao-valor">{a.assinatura ? brl(a.assinatura.valor) : ''}</span>
                 </span>
                 <span className="cartao-linha">
@@ -243,6 +257,7 @@ export function Alunos() {
                 <tr key={a.id} className={a.ativo ? '' : 'inativo'}>
                   <td>
                     {a.nome}
+                    <Origem aluno={a} />
                   </td>
                   <td className="nowrap">{telefone(a.telefone)}</td>
                   <td>
@@ -421,4 +436,11 @@ function SituacaoAluno({ aluno }: { aluno: Aluno }) {
   if (s === 'emDia') return <span className="status status-paga">Em dia</span>
   if (s === 'semPlano') return <span className="status status-cancelada">Sem plano</span>
   return <span className="status status-cancelada">Inativo</span>
+}
+
+/** Selo "pelo link" nos 14 dias seguintes à matrícula feita pelo próprio aluno. */
+function Origem({ aluno }: { aluno: Aluno }) {
+  if (aluno.origem !== 'LINK') return null
+  const dias = (Date.now() - new Date(aluno.criadoEm).getTime()) / 86_400_000
+  return dias <= 14 ? <span className="etiqueta etiqueta-nova">Novo pelo link</span> : null
 }

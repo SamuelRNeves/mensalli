@@ -31,9 +31,11 @@ public class AlunoController {
     private final AssinaturaRepository assinaturas;
     private final CobrancaRepository cobrancas;
     private final CurrentUser currentUser;
+    private final AlunoService alunoService;
 
     public AlunoController(AlunoRepository alunos, AssinaturaRepository assinaturas, CobrancaRepository cobrancas,
-                           CurrentUser currentUser) {
+                           CurrentUser currentUser, AlunoService alunoService) {
+        this.alunoService = alunoService;
         this.alunos = alunos;
         this.assinaturas = assinaturas;
         this.cobrancas = cobrancas;
@@ -53,7 +55,8 @@ public class AlunoController {
 
     public record AlunoResponse(UUID id, String nome, String cpf, String email, String telefone,
                                 boolean ativo, AssinaturaResumo assinatura,
-                                /* total em atraso; null quando o aluno está em dia */ BigDecimal emAtraso) {
+                                /* total em atraso; null quando o aluno está em dia */ BigDecimal emAtraso,
+                                OrigemAluno origem, java.time.OffsetDateTime criadoEm) {
     }
 
     @GetMapping
@@ -79,10 +82,12 @@ public class AlunoController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public AlunoResponse criar(@Valid @RequestBody AlunoRequest req) {
-        Aluno aluno = new Aluno();
-        aluno.setTenantId(currentUser.tenantId());
-        aplicar(aluno, req);
-        return toResponse(alunos.save(aluno), null, null);
+        UUID tenantId = currentUser.tenantId();
+        DadosAluno dados = DadosAluno.normalizar(req.nome(), req.cpf(), req.email(), req.telefone());
+        alunoService.buscarDuplicado(tenantId, dados).ifPresent(existente -> {
+            throw new BusinessException("Já existe um aluno cadastrado com esses dados: " + existente.getNome());
+        });
+        return toResponse(alunoService.criar(tenantId, dados, OrigemAluno.MANUAL, false), null, null);
     }
 
     @PutMapping("/{id}")
@@ -119,34 +124,13 @@ public class AlunoController {
     }
 
     private void aplicar(Aluno aluno, AlunoRequest req) {
-        String cpf = somenteDigitos(req.cpf());
-        if (cpf != null && cpf.length() != 11 && cpf.length() != 14) {
-            throw new BusinessException("CPF/CNPJ deve ter 11 ou 14 dígitos");
-        }
-        String telefone = somenteDigitos(req.telefone());
-        if (telefone != null && (telefone.length() < 10 || telefone.length() > 11)) {
-            throw new BusinessException("Telefone deve ter DDD + número (10 ou 11 dígitos)");
-        }
-        // Se o CPF mudou, o cliente no Asaas precisa ser recriado
-        if (aluno.getCpf() != null && !aluno.getCpf().equals(cpf)) {
-            aluno.setAsaasCustomerId(null);
-        }
-        aluno.setNome(req.nome().trim());
-        aluno.setCpf(cpf);
-        aluno.setEmail(req.email() == null || req.email().isBlank() ? null : req.email().trim().toLowerCase());
-        aluno.setTelefone(telefone);
-    }
-
-    static String somenteDigitos(String valor) {
-        if (valor == null) return null;
-        String d = valor.replaceAll("\\D", "");
-        return d.isEmpty() ? null : d;
+        aluno.aplicar(DadosAluno.normalizar(req.nome(), req.cpf(), req.email(), req.telefone()));
     }
 
     private AlunoResponse toResponse(Aluno a, Assinatura ass, BigDecimal emAtraso) {
         AssinaturaResumo resumo = ass == null ? null : new AssinaturaResumo(
                 ass.getId(), ass.getPlano().getNome(), ass.getPlano().getValor(), ass.getDiaVencimento());
         return new AlunoResponse(a.getId(), a.getNome(), a.getCpf(), a.getEmail(), a.getTelefone(), a.isAtivo(), resumo,
-                emAtraso);
+                emAtraso, a.getOrigem(), a.getCriadoEm());
     }
 }

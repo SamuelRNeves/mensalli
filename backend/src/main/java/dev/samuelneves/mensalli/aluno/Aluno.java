@@ -29,6 +29,13 @@ public class Aluno {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false)
+    private OrigemAluno origem = OrigemAluno.MANUAL;
+
+    @Column(name = "consentimento_em")
+    private OffsetDateTime consentimentoEm;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private OffsetDateTime criadoEm;
 
@@ -53,4 +60,17 @@ public class Aluno {
     public boolean isAtivo() { return ativo; }
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
+    public OrigemAluno getOrigem() { return origem; }
+    public void setOrigem(OrigemAluno origem) { this.origem = origem; }
+    public OffsetDateTime getConsentimentoEm() { return consentimentoEm; }
+    public void setConsentimentoEm(OffsetDateTime consentimentoEm) { this.consentimentoEm = consentimentoEm; }
+
+    /** Copia dados já validados para a entidade. Se o CPF mudou, o cliente no Asaas é recriado. */
+    public void aplicar(DadosAluno d) {
+        if (cpf != null && !cpf.equals(d.cpf())) asaasCustomerId = null;
+        nome = d.nome();
+        cpf = d.cpf();
+        email = d.email();
+        telefone = d.telefone();
+    }
 }

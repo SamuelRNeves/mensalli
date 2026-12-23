@@ -33,6 +33,8 @@ export interface Aluno {
   assinatura: { id: string; plano: string; valor: number; diaVencimento: number } | null
   /** total em atraso; null quando está em dia */
   emAtraso: number | null
+  origem: 'MANUAL' | 'LINK' | 'IMPORTACAO'
+  criadoEm: string
 }
 
 export interface Assinatura {
@@ -136,4 +138,32 @@ export interface HistoricoLembrete {
   destino: string
   erro: string | null
   aluno: string
+}
+
+export interface LinkMatricula {
+  slug: string
+  ativo: boolean
+}
+
+export interface PaginaMatricula {
+  negocio: string
+  planos: { id: string; nome: string; valor: number; periodicidadeMeses: number }[]
+  diasVencimento: number[]
+}
+
+export interface MatriculaConcluida {
+  negocio: string
+  aluno: string
+  plano: string
+  valor: number
+  primeiroVencimento: string
+  primeiraCobranca: { vencimento: string; valor: number; linkPagamento: string | null } | null
+}
+
+export interface ResultadoImportacao {
+  importados: number
+  comPlano: number
+  erros: { linha: number; nome: string; motivo: string }[]
+  ignorados: { linha: number; nome: string; motivo: string }[]
+  avisos: { linha: number; nome: string; motivo: string }[]
 }

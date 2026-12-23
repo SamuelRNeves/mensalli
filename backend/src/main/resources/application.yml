@@ -26,6 +26,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Atrás do proxy (Caddy), usa o IP real do visitante (X-Forwarded-For) — importante para o limite de tentativas
+  forward-headers-strategy: native
 
 management:
   endpoints:
